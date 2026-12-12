@@ -313,6 +313,16 @@ function renderRead(view) {
 
   const rows = passage.sentences.map((s) => sentenceRow(passage, s));
 
+  // 段落底部出口：决策推演（R04）
+  const hasDecision = passage.decisionId && state.data.decisionsById.has(passage.decisionId);
+  const passageFoot = el('div', { class: 'decide-actions', style: 'margin-top:28px;' },
+    hasDecision ? el('button', {
+      class: 'btn-primary',
+      text: `站进${eraHead(passage.era)}`,
+      onclick: () => navigate(`#/decide/${passage.decisionId}`)
+    }) : null
+  );
+
   // 浮起入口：问XX（人设存在时才显示）
   document.querySelectorAll('.chat-fab').forEach((n) => n.remove());
   const persona = state.data.personas?.[passage.figure];
@@ -342,6 +352,7 @@ function renderRead(view) {
       class: `sentences mode-${mode}`,
       'aria-label': '逐句对读'
     }, rows),
+    passageFoot,
     fab
   );
 
@@ -1015,6 +1026,153 @@ function clearRecordsBlock(saved) {
   return zone;
 }
 
+// ---------- 决策推演（R04） ----------
+let decideCtx = null;
+
+function eraHead(era) {
+  return String(era ?? '').split(/[（(]/)[0].trim();
+}
+
+function renderDecide(view) {
+  const decision = state.data.decisionsById.get(state.route.id);
+  if (!decision) return renderMissing(view, `推演「${state.route.id}」`);
+
+  // 进入新推演（或从结果页重开）时初始化
+  if (!decideCtx || decideCtx.decision.id !== decision.id) {
+    decideCtx = { decision, phase: 'setting', stepIndex: 0, choices: [] };
+  }
+  const ctx = decideCtx;
+
+  if (ctx.phase === 'setting') {
+    view.replaceChildren(el('div', { class: 'decide-wrap' },
+      el('span', { class: 'decide-role', text: `你将扮演：${decision.role}` }),
+      el('h1', { text: '站进历史现场' }),
+      el('p', { class: 'decide-setting', text: decision.setting }),
+      el('div', { class: 'decide-actions' },
+        el('button', {
+          class: 'btn-primary',
+          text: '开始',
+          onclick: () => { ctx.phase = 'step'; render(); }
+        }),
+        el('button', {
+          class: 'btn-ghost',
+          text: '回到原文',
+          onclick: () => navigate(`#/read/${decision.passageId}`)
+        })
+      ),
+      store.get(STORE_KEYS.decisionDone(decision.id), false)
+        ? el('p', { class: 'decide-done-note', text: '你曾完整走过这条推演（记录保存在本机）。' })
+        : null
+    ));
+    return;
+  }
+
+  if (ctx.phase === 'step') {
+    renderDecideStep(view, ctx);
+    return;
+  }
+
+  // 结果页
+  view.replaceChildren(el('div', { class: 'decide-wrap' },
+    el('span', { class: 'decide-role', text: decision.role }),
+    el('h1', { text: '你的选择' }),
+    el('ol', { class: 'timeline' },
+      ctx.choices.map((c, i) => el('li', {},
+        el('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
+        el('div', { class: 'tl-step', text: `第 ${i + 1} 步 · ${c.stepId}` }),
+        el('div', { class: 'tl-choice', text: `${c.optionKey}. ${c.optionText}` }),
+        el('div', { class: 'tl-verdict', text: c.verdict })
+      ))
+    ),
+    el('p', { class: 'afterword', text: decision.afterword }),
+    el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: '换个选法再走一遍',
+        onclick: () => {
+          decideCtx = { decision, phase: 'setting', stepIndex: 0, choices: [] };
+          render();
+        }
+      }),
+      el('button', {
+        class: 'btn-ghost',
+        text: '回到原文',
+        onclick: () => navigate(`#/read/${decision.passageId}`)
+      })
+    )
+  ));
+}
+
+function renderDecideStep(view, ctx) {
+  const { decision } = ctx;
+  const step = decision.steps[ctx.stepIndex];
+  const chosenKey = ctx.chosenKey ?? null;
+
+  const optionNodes = step.options.map((o) => {
+    const chosen = chosenKey === o.key;
+    const nodes = [el('button', {
+      class: `opt-card${chosen ? ' chosen' : ''}`,
+      'data-key': o.key,
+      'aria-expanded': chosen ? 'true' : 'false',
+      onclick: () => {
+        if (ctx.chosenKey != null) return; // 本步已选，锁定
+        ctx.chosenKey = o.key;
+        ctx.choices.push({
+          stepId: step.id,
+          optionKey: o.key,
+          optionText: o.text,
+          verdict: o.verdict
+        });
+        render();
+      }
+    },
+      el('span', { class: 'opt-key', text: o.key }),
+      el('span', { text: o.text })
+    )];
+    // 选完后就地展开三块（选前不渲染任何后果文本）
+    if (chosen) {
+      nodes.push(el('div', { class: 'dec-block reveal' },
+        el('span', { class: 'drawer-label', text: '后果' }),
+        el('p', { text: o.consequence })
+      ));
+      nodes.push(el('div', { class: 'dec-block historical reveal' },
+        el('span', { class: 'drawer-label', text: '史实走了哪条' }),
+        el('p', { text: o.historical })
+      ));
+      nodes.push(el('div', { class: 'dec-block reveal' },
+        el('span', { class: 'drawer-label', text: '一句复盘' }),
+        el('p', { text: o.verdict })
+      ));
+    }
+    return el('div', { class: 'opt-item' }, nodes);
+  });
+
+  const isLast = ctx.stepIndex === decision.steps.length - 1;
+
+  view.replaceChildren(el('div', { class: 'decide-wrap' },
+    el('div', { class: 'step-progress', text: `第 ${ctx.stepIndex + 1} 步 / 共 ${decision.steps.length} 步` }),
+    el('p', { class: 'decide-situation', text: step.situation }),
+    el('div', { class: 'opt-list' }, optionNodes),
+    chosenKey != null ? el('div', { class: 'decide-actions decide-next reveal' },
+      el('button', {
+        class: 'btn-primary',
+        text: isLast ? '看完整条线' : '继续',
+        onclick: () => {
+          if (isLast) {
+            ctx.phase = 'result';
+            store.set(STORE_KEYS.decisionDone(decision.id), true);
+            updateTopbar();
+          } else {
+            ctx.stepIndex += 1;
+            ctx.chosenKey = null;
+          }
+          render();
+        }
+      })
+    ) : null
+  ));
+}
+
 function sentenceRow(passage, s) {
   const origP = renderOriginal(passage, s);
 
@@ -1059,13 +1217,9 @@ function setActiveSentence(container, passage, sid) {
   }
 }
 
-// ---------- 占位视图（后续轮次补齐） ----------
-function renderDecide(view) {
-  renderMissing(view, '决策推演（尚未开放）');
-}
-
+// ---------- 小测（R05 实现前的过渡占位） ----------
 function renderQuiz(view) {
-  renderMissing(view, '小测（尚未开放）');
+  renderMissing(view, '小测（下一轮开放）');
 }
 
 // ---------- 启动 ----------
