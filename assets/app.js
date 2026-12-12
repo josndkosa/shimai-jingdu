@@ -313,13 +313,19 @@ function renderRead(view) {
 
   const rows = passage.sentences.map((s) => sentenceRow(passage, s));
 
-  // 段落底部出口：决策推演（R04）
+  // 段落底部出口：决策推演（R04）与小测（R05）
   const hasDecision = passage.decisionId && state.data.decisionsById.has(passage.decisionId);
+  const quizCount = (state.data.quiz?.quiz ?? []).filter((q) => q.passageId === passage.id).length;
   const passageFoot = el('div', { class: 'decide-actions', style: 'margin-top:28px;' },
     hasDecision ? el('button', {
       class: 'btn-primary',
       text: `站进${eraHead(passage.era)}`,
       onclick: () => navigate(`#/decide/${passage.decisionId}`)
+    }) : null,
+    quizCount > 0 ? el('button', {
+      class: 'btn-ghost',
+      text: `测一测（${quizCount} 题）`,
+      onclick: () => navigate(`#/quiz/${passage.id}`)
     }) : null
   );
 
@@ -1217,9 +1223,155 @@ function setActiveSentence(container, passage, sid) {
   }
 }
 
-// ---------- 小测（R05 实现前的过渡占位） ----------
+// ---------- 小测（R05） ----------
+let quizCtx = null;
+
+function recordWrongAnswer(passageId, questionId) {
+  const map = store.get(STORE_KEYS.wrongQuiz, {});
+  const list = map[passageId] ?? [];
+  if (!list.includes(questionId)) list.push(questionId);
+  map[passageId] = list;
+  store.set(STORE_KEYS.wrongQuiz, map);
+}
+
 function renderQuiz(view) {
-  renderMissing(view, '小测（下一轮开放）');
+  const passage = state.data.passagesById.get(state.route.id);
+  if (!passage) return renderMissing(view, `段落「${state.route.id}」`);
+
+  // 每题必须有 sentenceId 且回链真实存在：缺了就警告并跳过（宁可少题，不许没有回链）
+  const all = (state.data.quiz?.quiz ?? []).filter((q) => q.passageId === passage.id);
+  const questions = all.filter((q) => {
+    const ok = !!q.sentenceId && passage.sentences.some((s) => s.id === q.sentenceId);
+    if (!ok) console.warn(`小测 ${q.id}：sentenceId 缺失或回链不存在，已跳过`);
+    return ok;
+  });
+
+  if (questions.length === 0) {
+    view.replaceChildren(el('div', { class: 'state-block state-error' },
+      el('h2', { text: '本段暂无可测的题' }),
+      el('a', { class: 'card-start', href: `#/read/${passage.id}`, text: '回到原文' })
+    ));
+    return;
+  }
+
+  if (!quizCtx || quizCtx.passageId !== passage.id) {
+    quizCtx = { passageId: passage.id, questions, index: 0, answers: [], picked: null };
+  }
+  const ctx = quizCtx;
+
+  if (ctx.index >= ctx.questions.length) {
+    renderQuizResult(view, passage, ctx);
+    return;
+  }
+  renderQuizQuestion(view, passage, ctx);
+}
+
+function renderQuizQuestion(view, passage, ctx) {
+  const q = ctx.questions[ctx.index];
+  const picked = ctx.picked;
+
+  const optionBtns = q.options.map((opt, i) => {
+    let cls = 'opt-card quiz-option';
+    let disabledPick = false;
+    if (picked != null) {
+      if (i === picked) cls += q.answer === i ? ' picked-correct' : ' picked-wrong';
+      else if (i === q.answer) cls += ' reveal-correct';
+      disabledPick = true;
+    }
+    return el('button', {
+      class: cls,
+      disabled: picked != null ? '' : null,
+      'aria-pressed': picked === i ? 'true' : 'false',
+      onclick: () => {
+        if (ctx.picked != null) return;
+        ctx.picked = i;
+        ctx.answers.push({ qid: q.id, picked: i, correct: i === q.answer });
+        if (i !== q.answer) recordWrongAnswer(passage.id, q.id);
+        render();
+      }
+    }, el('span', { class: 'opt-key', text: String.fromCharCode(65 + i) }), el('span', { text: opt }));
+  });
+
+  const explainBlock = picked != null ? el('div', { class: 'quiz-explain reveal' },
+    el('div', { text: q.explain }),
+    el('div', { style: 'margin-top:8px;' },
+      '回原文：',
+      el('a', {
+        class: 'back-link',
+        href: `#/read/${passage.id}?s=${q.sentenceId}`,
+        text: `跳到第 ${q.sentenceId} 句`
+      })
+    ),
+    q.dispute ? el('div', { class: 'quiz-dispute', text: `本题为推断题：${q.dispute}` }) : null
+  ) : null;
+
+  const isLast = ctx.index === ctx.questions.length - 1;
+
+  view.replaceChildren(el('div', { class: 'quiz-wrap' },
+    el('div', { class: 'quiz-progress', text: `第 ${ctx.index + 1} / ${ctx.questions.length} 题` }),
+    el('p', { class: 'quiz-stem', text: q.stem }),
+    el('div', { class: 'opt-list' }, optionBtns),
+    explainBlock,
+    picked != null ? el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: isLast ? '看结果' : '下一题',
+        onclick: () => {
+          ctx.index += 1;
+          ctx.picked = null;
+          if (ctx.index >= ctx.questions.length) updateTopbar();
+          render();
+        }
+      })
+    ) : null
+  ));
+}
+
+function renderQuizResult(view, passage, ctx) {
+  const correct = ctx.answers.filter((a) => a.correct).length;
+  const wrongCount = (store.get(STORE_KEYS.wrongQuiz, {})[passage.id] ?? []).length;
+
+  const rows = ctx.questions.map((q, i) => {
+    const a = ctx.answers[i];
+    const ok = a?.correct;
+    return el('li', {},
+      el('div', { class: 'rv-head' },
+        el('div', { text: `${i + 1}. ${q.stem}` }),
+        el('span', { class: `rv-mark ${ok ? 'ok' : 'wrong'}`, text: ok ? '答对' : '答错' })
+      ),
+      el('div', { text: `你的答案：${a ? q.options[a.picked] : '未作答'}` }),
+      el('div', { text: `正解：${q.options[q.answer]}` }),
+      el('div', {},
+        '回原文：',
+        el('a', { class: 'back-link', href: `#/read/${passage.id}?s=${q.sentenceId}`, text: `第 ${q.sentenceId} 句` })
+      ),
+      q.dispute ? el('div', { class: 'quiz-dispute', text: `本题为推断题：${q.dispute}` }) : null
+    );
+  });
+
+  view.replaceChildren(el('div', { class: 'quiz-wrap' },
+    el('h1', { text: '测完了' }),
+    el('p', { class: 'quiz-score', text: `答对 ${correct} / ${ctx.questions.length} 题` }),
+    wrongCount > 0
+      ? el('p', { class: 'decide-done-note', text: `本段累计有 ${wrongCount} 道错题待复习（记在本机，首页卡片上也会显示）。` })
+      : el('p', { class: 'decide-done-note', text: '本段目前没有错题记录。' }),
+    el('ul', { class: 'quiz-review' }, rows),
+    el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: '再测一遍',
+        onclick: () => {
+          quizCtx = null;
+          render();
+        }
+      }),
+      el('button', {
+        class: 'btn-ghost',
+        text: '回到原文',
+        onclick: () => navigate(`#/read/${passage.id}`)
+      })
+    )
+  ));
 }
 
 // ---------- 启动 ----------
