@@ -342,12 +342,66 @@ function renderRead(view) {
   }
 }
 
-function sentenceRow(passage, s) {
-  const hasNote = !!s.note;
+// 词卡候选匹配串：全词、括号内外、斜杠/顿号分隔段，按长度优先（termIds 为准，不猜词）
+function termCandidates(term) {
+  const parts = new Set();
+  parts.add(term);
+  const m = term.match(/^(.*?)（(.*?)）$/);
+  if (m) { if (m[1]) parts.add(m[1]); if (m[2]) parts.add(m[2]); }
+  term.split(/[\/，,、\s]+/).forEach((p) => { if (p) parts.add(p); });
+  return [...parts].filter((p) => p.length >= 2).sort((a, b) => b.length - a.length);
+}
 
+function isTermRead(termId) {
+  return store.get(STORE_KEYS.readTerms, []).includes(termId);
+}
+
+function markTermRead(termId) {
+  const list = store.get(STORE_KEYS.readTerms, []);
+  if (!list.includes(termId)) {
+    list.push(termId);
+    store.set(STORE_KEYS.readTerms, list);
+    updateTopbar();
+  }
+  document.querySelectorAll(`.term-link[data-term-id="${CSS.escape(termId)}"]`)
+    .forEach((b) => b.classList.add('read'));
+}
+
+// 把一句原文渲染成 文本 + 可点词 + 注释 的段落
+function renderOriginal(passage, s) {
   const origP = el('p', {});
-  origP.appendChild(document.createTextNode(s.original ?? '（本段据《明史》转述，无原文摘录）'));
-  if (hasNote) {
+  const text = s.original ?? '';
+
+  if (!text) {
+    origP.appendChild(document.createTextNode('（本段据《明史》转述，无原文摘录）'));
+  } else {
+    // 依 termIds 在原文中定位（找不到的词以〔词〕形附在句尾，不做正则猜测）
+    let cursor = 0;
+    const missing = [];
+    for (const tid of s.termIds ?? []) {
+      const t = state.data.termsById.get(tid);
+      if (!t) continue;
+      let hit = null;
+      for (const cand of termCandidates(t.term)) {
+        const idx = text.indexOf(cand, cursor);
+        if (idx >= 0) { hit = { start: idx, end: idx + cand.length, label: cand }; break; }
+      }
+      if (hit) {
+        if (hit.start > cursor) origP.appendChild(document.createTextNode(text.slice(cursor, hit.start)));
+        origP.appendChild(termButton(t, tid, hit.label, false, passage, s.id));
+        cursor = hit.end;
+      } else {
+        missing.push(t);
+      }
+    }
+    if (cursor < text.length) origP.appendChild(document.createTextNode(text.slice(cursor)));
+    for (const t of missing) {
+      const label = termCandidates(t.term).at(-1) ?? t.term;
+      origP.appendChild(termButton(t, t.id, label, true, passage, s.id));
+    }
+  }
+
+  if (s.note) {
     const noteText = el('p', { class: 'note-text', text: s.note, hidden: true });
     const noteBtn = el('button', {
       class: 'note-mark',
@@ -364,6 +418,114 @@ function sentenceRow(passage, s) {
     origP.appendChild(noteBtn);
     origP.appendChild(noteText);
   }
+  return origP;
+}
+
+function termButton(t, termId, label, fallback, passage, sid) {
+  return el('button', {
+    class: fallback ? 'term-link term-fallback' : 'term-link',
+    'data-term-id': termId,
+    text: fallback ? `〔${label}〕` : label,
+    'aria-haspopup': 'dialog',
+    'aria-label': `查看词卡：${t.term}`,
+    onclick: (ev) => {
+      ev.stopPropagation();
+      openTermDrawer(termId, sid, passage, ev.currentTarget);
+    }
+  });
+}
+
+// ---------- 词卡抽屉（R02） ----------
+let drawerCtx = null;
+
+function escHandler(ev) {
+  if (ev.key === 'Escape') closeTermDrawer();
+}
+
+function openTermDrawer(termId, sentenceId, passage, trigger) {
+  closeTermDrawer();
+  const t = state.data.termsById.get(termId);
+  if (!t) return;
+
+  const overlay = el('div', { class: 'drawer-overlay', onclick: () => closeTermDrawer() });
+  const drawer = el('aside', {
+    class: 'term-drawer',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'drawer-title',
+    tabindex: '-1'
+  },
+    el('button', {
+      class: 'drawer-close',
+      text: '✕',
+      'aria-label': '关闭词卡',
+      onclick: () => closeTermDrawer()
+    }),
+    el('div', { class: 'drawer-head' },
+      el('div', { class: 'drawer-pinyin', text: t.pinyin ?? '' }),
+      el('h2', { id: 'drawer-title', text: t.term })
+    ),
+    el('div', { class: 'drawer-block' },
+      el('span', { class: 'drawer-label', text: '是什么' }),
+      el('p', { class: 'drawer-what', text: t.what })
+    ),
+    el('div', { class: 'drawer-block' },
+      el('span', { class: 'drawer-label', text: '为什么关键' }),
+      el('p', { class: 'drawer-why', text: t.why })
+    ),
+    el('dl', { class: 'drawer-source' },
+      el('dt', { text: '出处' }), el('dd', { text: t.source ?? '待补' }),
+      el('dt', { text: '版本' }), el('dd', { text: t.edition ?? '待补' }),
+      el('dt', { text: '核验' }), el('dd', { text: t.verification ?? '待补' })
+    ),
+    t.dispute ? el('div', { class: 'drawer-dispute' },
+      el('span', { class: 'drawer-label', text: '争议' }),
+      el('p', { text: t.dispute, style: 'margin:0;' })
+    ) : null,
+    el('button', {
+      class: 'drawer-back',
+      text: '回到原文这句',
+      onclick: () => {
+        closeTermDrawer();
+        backToSentence(passage, sentenceId);
+      }
+    })
+  );
+
+  document.body.append(overlay, drawer);
+  document.body.classList.add('no-scroll');
+  requestAnimationFrame(() => {
+    overlay.classList.add('show');
+    drawer.classList.add('show');
+  });
+  drawer.focus();
+  document.addEventListener('keydown', escHandler);
+  markTermRead(termId);
+  drawerCtx = { overlay, drawer, trigger };
+}
+
+function closeTermDrawer() {
+  if (!drawerCtx) return;
+  const { overlay, drawer, trigger } = drawerCtx;
+  document.removeEventListener('keydown', escHandler);
+  overlay.remove();
+  drawer.remove();
+  document.body.classList.remove('no-scroll');
+  drawerCtx = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+}
+
+function backToSentence(passage, sid) {
+  const container = document.querySelector('.sentences');
+  if (!container) return;
+  setActiveSentence(container, passage, sid);
+  replaceRouteParam('s', sid);
+  const row = container.querySelector(`[data-sid="${CSS.escape(sid)}"]`);
+  if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function sentenceRow(passage, s) {
+  const origP = renderOriginal(passage, s);
 
   const row = el('div', {
     class: 's-row',
