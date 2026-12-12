@@ -51,18 +51,33 @@ const state = {
 
 const CONTENT_FILES = ['passages', 'terms', 'decisions', 'quiz', 'personas'];
 
+function buildData(raw) {
+  const data = { ...raw };
+  data.termsById = new Map((data.terms?.terms ?? []).map((t) => [t.id, t]));
+  data.passagesById = new Map((data.passages?.passages ?? []).map((p) => [p.id, p]));
+  data.decisionsById = new Map((data.decisions?.decisions ?? []).map((d) => [d.id, d]));
+  return data;
+}
+
 async function loadContent() {
+  // 单文件版：内容已内联（build-single.mjs 注入 window.__SJD_DATA__），无需 fetch
+  if (window.__SJD_DATA__) {
+    try {
+      state.data = buildData(window.__SJD_DATA__);
+      state.error = null;
+    } catch (e) {
+      state.data = null;
+      state.error = e;
+    }
+    return;
+  }
   try {
     const entries = await Promise.all(CONTENT_FILES.map(async (name) => {
       const res = await fetch(`content/${name}.json`);
       if (!res.ok) throw new Error(`${name}.json 加载失败（HTTP ${res.status}）`);
       return [name, await res.json()];
     }));
-    const data = Object.fromEntries(entries);
-    data.termsById = new Map((data.terms?.terms ?? []).map((t) => [t.id, t]));
-    data.passagesById = new Map((data.passages?.passages ?? []).map((p) => [p.id, p]));
-    data.decisionsById = new Map((data.decisions?.decisions ?? []).map((d) => [d.id, d]));
-    state.data = data;
+    state.data = buildData(Object.fromEntries(entries));
     state.error = null;
   } catch (e) {
     state.data = null;
@@ -205,7 +220,9 @@ function updateTopbar() {
   const prog = passageProgress(passage);
   navProgress.hidden = false;
   fill.style.width = `${prog.percent}%`;
-  text.textContent = prog.label;
+  // 小屏用短标签，避免顶栏溢出
+  const compact = window.matchMedia('(max-width: 640px)').matches;
+  text.textContent = compact ? prog.shortLabel : prog.label;
   track.setAttribute('aria-valuenow', String(prog.percent));
   track.setAttribute('aria-valuetext', prog.label);
 }
@@ -219,7 +236,7 @@ function passageProgress(passage) {
   const percent = total ? Math.round(seen.length / total * 100) : 0;
   const parts = [`读完 ${seen.length}/${total} 句`, `看过 ${readTerms} 词`];
   if (passage.decisionId) parts.push(done ? '推演已完成' : '推演未完成');
-  return { percent, label: parts.join(' · ') };
+  return { percent, label: parts.join(' · '), shortLabel: `${seen.length}/${total} 句` };
 }
 
 // ---------- 首页 ----------

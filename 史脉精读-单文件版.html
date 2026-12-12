@@ -1,0 +1,2445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="史脉·精读 —— 把一段史料读透：对读、拆解、溯源、追问、推演、小测。">
+  <title>史脉·精读</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a33b34'/%3E%3Ctext x='16' y='22' font-size='16' font-family='serif' fill='%23f5f1e8' text-anchor='middle'%3E史%3C/text%3E%3C/svg%3E">
+  <style>
+/* ============================================================
+   史脉·精读 · 设计令牌与基础版式（R00）
+   古籍纸感：米白纸面 / 墨黑 / 朱红 / 金描边 / 双线书口
+   ============================================================ */
+
+:root {
+  --paper: #f5f1e8;
+  --ink: #1a1613;
+  --cinnabar: #a33b34;
+  --gold: rgba(201, 162, 39, .38);
+  --rule: #d8cfbb;
+  --paper-deep: #ece6d6;
+  --ink-soft: #5a5248;
+  --font-title: "Songti SC", "SimSun", "STSong", "NSimSun", serif;
+  --font-body: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --radius: 6px;
+  --shadow: 0 2px 10px rgba(26, 22, 19, .08);
+  --focus-ring: 2px solid var(--cinnabar);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 纸面肌理：极淡的双线书口 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(216, 207, 187, .18) 31px 32px);
+  z-index: 0;
+}
+
+h1, h2, h3, h4 { font-family: var(--font-title); line-height: 1.35; margin: 0 0 .5em; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--cinnabar);
+  color: #fff;
+  padding: .5em 1em;
+  z-index: 200;
+}
+.skip-link:focus { left: 8px; top: 8px; }
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: rgba(245, 241, 232, .96);
+  border-bottom: 3px double var(--rule);
+  backdrop-filter: blur(4px);
+}
+.topbar-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+}
+.brand {
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: .12em;
+  white-space: nowrap;
+}
+.brand::before {
+  content: "";
+  display: inline-block;
+  width: .55em; height: .55em;
+  background: var(--cinnabar);
+  margin-right: .5em;
+  border-radius: 1px;
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.nav-passage {
+  font-family: var(--font-title);
+  font-size: .95rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40vw;
+}
+.nav-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.progress-track {
+  width: 120px;
+  height: 6px;
+  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--cinnabar);
+  transition: width .3s ease;
+}
+.progress-text {
+  font-size: .72rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* ---------- 主视图 ---------- */
+.view {
+  position: relative;
+  z-index: 1;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 84px 20px 60px;
+  min-height: 70vh;
+  outline: none;
+}
+
+/* ---------- 首页 ---------- */
+.home-hero { margin: 24px 0 30px; }
+.home-hero h1 {
+  font-size: 2rem;
+  letter-spacing: .06em;
+}
+.home-hero p {
+  color: var(--ink-soft);
+  max-width: 40em;
+  margin: 0;
+}
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.passage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--cinnabar);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+  text-align: left;
+  width: 100%;
+}
+.passage-card .card-era {
+  font-size: .78rem;
+  color: var(--ink-soft);
+  letter-spacing: .08em;
+}
+.passage-card h2 {
+  font-size: 1.35rem;
+  margin: 0;
+}
+.passage-card .card-hook {
+  color: var(--ink-soft);
+  font-size: .95rem;
+  margin: 0;
+  flex: 1;
+}
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: .78rem;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.card-wrong {
+  color: var(--cinnabar);
+  font-weight: 600;
+}
+.card-start {
+  align-self: flex-start;
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  padding: 9px 20px;
+  border-radius: var(--radius);
+  font-size: .92rem;
+  letter-spacing: .1em;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+}
+.card-start:hover { background: #8c322c; }
+
+/* ---------- 状态页 ---------- */
+.state-block {
+  max-width: 30em;
+  margin: 18vh auto 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+.state-error h2 { color: var(--cinnabar); font-size: 1.3rem; }
+.state-error p { color: var(--ink-soft); margin: 0; }
+.state-loading {
+  color: var(--ink-soft);
+  font-family: var(--font-title);
+  letter-spacing: .3em;
+}
+
+/* ---------- 页脚 ---------- */
+.footer {
+  position: relative;
+  z-index: 1;
+  border-top: 3px double var(--rule);
+  padding: 14px 20px 20px;
+  text-align: center;
+}
+.footer p {
+  margin: 0;
+  font-size: .78rem;
+  color: var(--ink-soft);
+  letter-spacing: .1em;
+}
+
+/* ---------- 对读页（R01） ---------- */
+.read-head { margin: 10px 0 18px; }
+.read-head h1 {
+  font-size: 1.8rem;
+  letter-spacing: .08em;
+  margin-bottom: .2em;
+}
+.read-era {
+  font-size: .85rem;
+  color: var(--ink-soft);
+  letter-spacing: .1em;
+}
+.read-backdrop {
+  color: var(--ink-soft);
+  max-width: 44em;
+  margin: 10px 0 0;
+}
+.read-source {
+  margin-top: 12px;
+  font-size: .82rem;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+.read-verify { margin: 10px 0 0; font-size: .82rem; color: var(--ink-soft); }
+.read-verify summary {
+  cursor: pointer;
+  color: var(--cinnabar);
+  font-weight: 600;
+  user-select: none;
+}
+.read-verify dl {
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 4px 12px;
+}
+.read-verify dt { color: var(--cinnabar); font-family: var(--font-title); }
+.read-verify dd { margin: 0; }
+
+.read-toolbar {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 14px;
+  position: sticky;
+  top: 60px;
+  z-index: 5;
+  background: rgba(245, 241, 232, .92);
+  padding: 6px 0;
+}
+.mode-btn {
+  border: 1px solid var(--rule);
+  background: #fffdf7;
+  border-radius: var(--radius);
+  padding: 7px 16px;
+  font-size: .9rem;
+  color: var(--ink-soft);
+  min-height: 44px;
+}
+.mode-btn[aria-pressed="true"] {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar);
+  color: #f5f1e8;
+}
+
+.sentences { display: flex; flex-direction: column; gap: 10px; }
+.s-row {
+  display: grid;
+  grid-template-columns: 3em 1fr 1fr;
+  gap: 0 16px;
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background .15s ease, transform .15s ease;
+  scroll-margin-top: 120px;
+}
+.s-row:hover { background: #fbf7ec; }
+.s-row.active {
+  background: rgba(201, 162, 39, .14);
+  border-left: 3px solid var(--cinnabar);
+}
+.s-id {
+  font-family: var(--font-title);
+  font-size: .78rem;
+  color: var(--ink-soft);
+  padding-top: .35em;
+}
+.s-cell { margin: 0; min-width: 0; }
+.s-cell p { margin: 0; overflow-wrap: anywhere; }
+.s-cell.s-orig p { font-family: var(--font-title); font-size: 1.05rem; line-height: 2; }
+.mode-orig .s-cell.s-mod { display: none; }
+.mode-orig .s-row { grid-template-columns: 3em 1fr; }
+.mode-modern .s-cell.s-orig { display: none; }
+.mode-modern .s-row { grid-template-columns: 3em 1fr; }
+
+.note-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin-left: .35em;
+  border: 1px solid var(--cinnabar);
+  color: var(--cinnabar);
+  border-radius: 2px;
+  font-size: .7em;
+  vertical-align: middle;
+  font-family: var(--font-body);
+}
+/* 扩大触控热区（视觉尺寸不变） */
+.note-mark::after { content: ""; position: absolute; inset: -10px; }
+.note-mark[aria-expanded="true"] { background: var(--cinnabar); color: #f5f1e8; }
+.note-text {
+  margin: .5em 0 0;
+  font-size: .8rem;
+  color: var(--ink-soft);
+  border-left: 2px solid var(--gold);
+  padding-left: .8em;
+}
+
+/* ---------- 词卡与抽屉（R02） ---------- */
+.term-link {
+  border-bottom: 1.5px dashed var(--cinnabar);
+  color: inherit;
+  padding: 0 1px;
+  font: inherit;
+  line-height: inherit;
+}
+.term-link:hover { background: var(--gold); }
+.term-link.read { border-bottom-color: var(--ink-soft); border-bottom-style: solid; }
+.term-fallback {
+  border: 1.5px dashed var(--cinnabar);
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-left: .3em;
+  font-size: .88em;
+  color: var(--cinnabar);
+  background: transparent;
+}
+.term-fallback.read { border-color: var(--ink-soft); color: var(--ink-soft); }
+
+body.no-scroll { overflow: hidden; }
+
+.drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 22, 19, .42);
+  opacity: 0;
+  transition: opacity .22s ease;
+  z-index: 150;
+}
+.drawer-overlay.show { opacity: 1; }
+
+.term-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 92vw);
+  background: #fffdf7;
+  border-left: 3px solid var(--cinnabar);
+  box-shadow: -6px 0 24px rgba(26, 22, 19, .18);
+  z-index: 160;
+  transform: translateX(102%);
+  transition: transform .26s ease;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+  overflow-y: auto;
+}
+.term-drawer.show { transform: translateX(0); }
+.term-drawer:focus { outline: none; }
+.drawer-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  background: #fffdf7;
+}
+.drawer-close:hover { border-color: var(--cinnabar); color: var(--cinnabar); }
+.drawer-head { padding-right: 44px; }
+.drawer-head .drawer-pinyin {
+  font-size: .8rem;
+  color: var(--ink-soft);
+  letter-spacing: .18em;
+}
+.drawer-head h2 {
+  font-size: 1.6rem;
+  margin: .1em 0 0;
+  color: var(--ink);
+}
+.drawer-block { margin-top: 18px; }
+.drawer-label {
+  display: inline-block;
+  font-size: .75rem;
+  color: var(--ink-soft);
+  letter-spacing: .16em;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 1px 8px;
+  margin-bottom: 8px;
+  background: var(--paper);
+}
+.drawer-block .drawer-what { margin: 0; font-size: .98rem; }
+.drawer-block .drawer-why {
+  margin: 0;
+  font-size: 1.22rem;
+  line-height: 1.8;
+  font-family: var(--font-title);
+  color: var(--ink);
+}
+.drawer-source {
+  margin-top: 18px;
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  font-size: .8rem;
+  color: var(--ink-soft);
+  display: grid;
+  grid-template-columns: 3.5em 1fr;
+  gap: 6px 10px;
+}
+.drawer-source dt { color: var(--cinnabar); }
+.drawer-source dd { margin: 0; overflow-wrap: anywhere; }
+.drawer-dispute {
+  margin-top: 16px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgba(163, 59, 52, .06);
+  padding: 10px 12px;
+  font-size: .88rem;
+}
+.drawer-dispute .drawer-label { border-color: var(--cinnabar); color: var(--cinnabar); background: transparent; }
+.drawer-back {
+  margin-top: 22px;
+  align-self: stretch;
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  border-radius: var(--radius);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: .1em;
+}
+.drawer-back:hover { background: #8c322c; }
+
+@media (max-width: 640px) {
+  .term-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-height: 82vh;
+    border-left: none;
+    border-top: 3px solid var(--cinnabar);
+    border-radius: 10px 10px 0 0;
+    transform: translateY(102%);
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .term-drawer.show { transform: translateY(0); }
+}
+
+/* ---------- 人物追问（R03） ---------- */
+.chat-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  border-radius: 999px;
+  padding: 12px 22px;
+  min-height: 44px;
+  font-family: var(--font-title);
+  letter-spacing: .08em;
+  box-shadow: 0 4px 14px rgba(163, 59, 52, .35);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-fab:hover { background: #8c322c; }
+
+.chat-badge {
+  display: inline-block;
+  font-size: .72rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.chat-badge.offline { background: var(--paper-deep); color: var(--ink-soft); border: 1px solid var(--rule); }
+.chat-badge.online { background: var(--cinnabar); color: #f5f1e8; }
+
+.chat-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 94vw);
+  background: #fffdf7;
+  border-left: 3px solid var(--cinnabar);
+  box-shadow: -6px 0 24px rgba(26, 22, 19, .18);
+  z-index: 160;
+  transform: translateX(102%);
+  transition: transform .26s ease;
+  display: flex;
+  flex-direction: column;
+}
+.chat-panel.show { transform: translateX(0); }
+.chat-panel:focus { outline: none; }
+.chat-head {
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--paper);
+  flex-shrink: 0;
+}
+.chat-head .row1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chat-head h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+.chat-era {
+  font-size: .78rem;
+  color: var(--ink-soft);
+}
+.chat-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msg { max-width: 92%; display: flex; flex-direction: column; gap: 4px; }
+.msg.user { align-self: flex-end; align-items: flex-end; }
+.msg.figure { align-self: flex-start; align-items: flex-start; }
+.msg .bubble {
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: .95rem;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg.user .bubble { background: var(--ink); color: var(--paper); border-bottom-right-radius: 2px; }
+.msg.figure .bubble { background: var(--paper); border: 1px solid var(--rule); border-bottom-left-radius: 2px; }
+.msg .boundary-tag {
+  font-size: .72rem;
+  color: var(--cinnabar);
+  border: 1px solid var(--cinnabar);
+  border-radius: 2px;
+  padding: 0 6px;
+}
+.msg .cites {
+  font-size: .76rem;
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.msg .cites button {
+  color: var(--cinnabar);
+  border-bottom: 1px dashed var(--cinnabar);
+  font-size: .76rem;
+}
+.msg .cites .no-cite { font-size: .76rem; color: var(--ink-soft); }
+.msg .offline-note { font-size: .72rem; color: var(--ink-soft); }
+.chat-typing { font-size: .85rem; color: var(--ink-soft); font-style: italic; }
+
+.chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px 0;
+  flex-shrink: 0;
+}
+.chat-chip {
+  font-size: .82rem;
+  color: var(--ink-soft);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--paper);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.chat-chip:hover { border-color: var(--cinnabar); color: var(--cinnabar); }
+.chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--rule);
+  flex-shrink: 0;
+}
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: .95rem;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+.chat-form input:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.chat-send {
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  min-height: 44px;
+  letter-spacing: .08em;
+}
+.chat-send:disabled { opacity: .55; cursor: not-allowed; }
+.chat-offline-hint {
+  font-size: .74rem;
+  color: var(--ink-soft);
+  padding: 0 16px 10px;
+}
+.chat-offline-hint a { color: var(--cinnabar); }
+
+@media (max-width: 640px) {
+  .chat-panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    max-height: 86vh;
+    border-left: none;
+    border-top: 3px solid var(--cinnabar);
+    border-radius: 10px 10px 0 0;
+    transform: translateY(102%);
+  }
+  .chat-panel.show { transform: translateY(0); }
+  .chat-fab { right: 14px; bottom: 14px; }
+}
+
+/* ---------- 设置页（R03/R05） ---------- */
+.settings-wrap {
+  max-width: 560px;
+  margin: 20px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.settings-wrap h1 { font-size: 1.5rem; }
+.settings-card {
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--cinnabar);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+}
+.settings-card h2 { font-size: 1.1rem; }
+.settings-card p.desc { font-size: .85rem; color: var(--ink-soft); margin-top: 0; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; }
+.field label { font-size: .85rem; color: var(--ink-soft); }
+.field input {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+.field input:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }
+.field .hint { font-size: .75rem; color: var(--ink-soft); }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.btn-primary {
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  min-height: 44px;
+  letter-spacing: .08em;
+}
+.btn-primary:hover { background: #8c322c; }
+.btn-ghost {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  min-height: 44px;
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+.btn-ghost:hover { border-color: var(--cinnabar); color: var(--cinnabar); }
+.test-result { margin-top: 12px; font-size: .88rem; }
+.test-result.ok { color: #2c6e49; }
+.test-result.fail { color: var(--cinnabar); }
+
+/* 危险区：清空本机记录（R05） */
+.danger-zone { border-top-color: var(--rule); }
+.confirm-bar {
+  margin-top: 12px;
+  border: 1px solid var(--cinnabar);
+  background: rgba(163, 59, 52, .06);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: .88rem;
+}
+
+/* ---------- 决策推演（R04） ---------- */
+.decide-wrap { max-width: 720px; margin: 16px auto 0; }
+.decide-role {
+  font-size: .85rem;
+  color: var(--cinnabar);
+  letter-spacing: .1em;
+  border: 1px solid var(--cinnabar);
+  border-radius: 999px;
+  display: inline-block;
+  padding: 2px 14px;
+}
+.decide-wrap h1 { font-size: 1.5rem; margin-top: 14px; }
+.decide-setting {
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  font-size: 1.02rem;
+  line-height: 2;
+}
+.decide-actions { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+
+.step-progress {
+  font-family: var(--font-title);
+  color: var(--ink-soft);
+  letter-spacing: .2em;
+  font-size: .9rem;
+  margin: 10px 0 6px;
+}
+.decide-situation {
+  font-size: 1.08rem;
+  line-height: 2;
+  margin: 12px 0 20px;
+}
+.opt-list { display: flex; flex-direction: column; gap: 14px; }
+.opt-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #fffdf7;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  font-size: 1rem;
+  line-height: 1.8;
+  box-shadow: var(--shadow);
+  min-height: 44px;
+  transition: transform .15s ease, border-color .15s ease;
+}
+.opt-card:hover { border-color: var(--cinnabar); transform: translateY(-1px); }
+.opt-card .opt-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 3px;
+  background: var(--cinnabar);
+  color: #f5f1e8;
+  font-family: var(--font-title);
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+.opt-card.chosen { border: 1.5px solid var(--cinnabar); background: rgba(201,162,39,.08); }
+
+.reveal { animation: fadeUp .35s ease both; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dec-block {
+  margin-top: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fffdf7;
+  padding: 14px 16px;
+}
+.dec-block .drawer-label { margin-bottom: 6px; }
+.dec-block p { margin: 0; font-size: .98rem; line-height: 1.9; }
+.dec-block.historical {
+  border-left: 3px solid var(--cinnabar);
+  background: rgba(163, 59, 52, .05);
+}
+.decide-next { margin-top: 18px; }
+
+.timeline { list-style: none; margin: 18px 0 0; padding: 0; position: relative; }
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--rule);
+}
+.timeline li {
+  position: relative;
+  padding: 0 0 18px 36px;
+}
+.timeline .tl-dot {
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--cinnabar);
+}
+.timeline .tl-step {
+  font-size: .78rem;
+  color: var(--ink-soft);
+  letter-spacing: .12em;
+}
+.timeline .tl-choice {
+  font-family: var(--font-title);
+  font-size: 1.02rem;
+  margin: 2px 0 4px;
+}
+.afterword {
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  line-height: 2;
+}
+.decide-done-note {
+  font-size: .8rem;
+  color: var(--ink-soft);
+  margin-top: 8px;
+}
+
+/* ---------- 小测（R05） ---------- */
+.quiz-wrap { max-width: 720px; margin: 16px auto 0; }
+.quiz-progress {
+  font-family: var(--font-title);
+  color: var(--ink-soft);
+  letter-spacing: .2em;
+  font-size: .9rem;
+  margin: 10px 0 6px;
+}
+.quiz-stem {
+  font-size: 1.12rem;
+  line-height: 2;
+  margin: 12px 0 18px;
+}
+.quiz-option { font-size: .98rem; }
+.quiz-option.picked-correct { border: 1.5px solid #2c6e49; background: rgba(44, 110, 73, .08); }
+.quiz-option.picked-wrong { border: 1.5px solid var(--cinnabar); background: rgba(163, 59, 52, .07); }
+.quiz-option.reveal-correct { border-color: #2c6e49; border-style: dashed; }
+.quiz-explain {
+  margin-top: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fffdf7;
+  padding: 14px 16px;
+  font-size: .95rem;
+  line-height: 1.9;
+}
+.quiz-explain .back-link {
+  color: var(--cinnabar);
+  border-bottom: 1px dashed var(--cinnabar);
+  font-weight: 600;
+}
+.quiz-dispute {
+  margin-top: 10px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgba(163, 59, 52, .06);
+  padding: 10px 12px;
+  font-size: .85rem;
+}
+.quiz-review { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.quiz-review li {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: #fffdf7;
+  padding: 12px 16px;
+  font-size: .92rem;
+  line-height: 1.85;
+}
+.quiz-review .rv-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.quiz-review .rv-mark { font-size: .8rem; white-space: nowrap; }
+.quiz-review .rv-mark.ok { color: #2c6e49; }
+.quiz-review .rv-mark.wrong { color: var(--cinnabar); }
+.quiz-score {
+  font-family: var(--font-title);
+  font-size: 1.2rem;
+  margin: 14px 0 0;
+}
+
+/* ---------- 移动端 ---------- */
+@media (max-width: 640px) {
+  .view { padding: 76px 14px 48px; }
+  .topbar-inner { padding: 8px 14px; }
+  .nav-passage { display: none; }
+  .home-hero h1 { font-size: 1.5rem; }
+  .card-list { grid-template-columns: 1fr; }
+  .read-head h1 { font-size: 1.4rem; }
+  .read-toolbar { top: 54px; }
+  .s-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .s-row.mode-orig, .s-row.mode-modern { grid-template-columns: 1fr; }
+  .s-id { padding-top: 0; }
+  .s-cell.s-orig { border-bottom: 1px dashed var(--rule); padding-bottom: 8px; }
+  .mode-orig .s-cell.s-orig { border-bottom: none; padding-bottom: 0; }
+}
+
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到正文</a>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <a class="brand" href="#/home">史脉·精读</a>
+      <div class="topbar-right">
+        <span id="nav-passage" class="nav-passage"></span>
+        <div id="nav-progress" class="nav-progress" hidden>
+          <div class="progress-track" role="progressbar" aria-label="本段阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span id="progress-text" class="progress-text"></span>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="view" class="view" tabindex="-1"></main>
+  <footer class="footer">
+    <p>本站史料出处见各句下方 · <a href="#/settings" style="color:var(--cinnabar);">设置</a></p>
+  </footer>
+  <script>window.__SJD_DATA__ = {"passages":{"passages":[{"id":"zm-fuchengxiang","figure":"zhuyuanzhang","title":"废丞相","era":"洪武十三年（1380）","hook":"杀了一个宰相，为什么连「丞相」这个职位都一起消失了？","source":"《明史》卷七十二·志第四十八（职官一）","edition":"清·张廷玉等奉敕修《明史》乾隆四年武英殿本；文字据识典古籍网页转录","verification":"2026-12-12 核对网页原文；标点与分句为本站所加，未与纸本对校。转录本有讹字（如「母得」当作「毋得」「祗备」一作「只备」），已在对应句 note 中标出","url":"https://www.shidianguji.com/book/CADAL01027941/chapter/1l1wln7hcbrj7","backdrop":"洪武十三年正月，丞相胡惟庸以谋反被诛。朱元璋顺势做了一件此前没人做过的事：不是换一个丞相，而是把这个职位本身取消掉。此后明清两代五百多年，中国再没有过丞相。","sentences":[{"id":"s1","original":"明官制，沿汉唐之旧而损益之。自洪武十三年，罢丞相不设，析中书省之政归六部，以尚书任天下事，侍郎贰之，而殿阁大学士祗备顾问，帝方自操威柄，学士鲜所参决。","modern":"明朝官制沿袭汉唐旧制而有所增损。自洪武十三年起不再设丞相，把中书省的政务分归六部，由尚书承担天下事务、侍郎为副；殿阁大学士只是备顾问，皇帝亲自掌握权柄，学士很少参与决策。","termIds":["chengxiang","liubu","daxueshi"],"note":"「祗备顾问」的「祗」通「只」，意为仅仅。"},{"id":"s2","original":"先是，太祖承前制，设中书省，置左右丞相。平章政事、左右丞、参知政事以统领众职。","modern":"在此之前，太祖沿袭前代制度，设中书省，置左、右丞相，并以平章政事、左丞、右丞、参知政事统领各项职事。","termIds":["zhongshusheng","chengxiang"]},{"id":"s3","original":"洪武九年，汰平章政事、参知政事。十三年正月，诛丞相胡惟庸，遂罢中书省。","modern":"洪武九年，裁去平章政事、参知政事。洪武十三年正月，诛杀丞相胡惟庸，于是废除中书省。","termIds":["huweiyong"]},{"id":"s4","original":"九月，置四辅官，以儒士王本等为之，寻亦罢。","modern":"这年九月，设四辅官，用儒士王本等人充任，不久也废除了。","termIds":[],"note":"四辅官存在时间极短，但它是「废相之后拿什么顶替」的第一次试验——这一点常被忽略。"},{"id":"s5","original":"十五年，仿宋制，置华盖殿、武英殿、文渊阁、东阁诸大学士，又置文华殿大学士，以辅导太子，秩皆正五品。","modern":"洪武十五年，仿照宋朝制度，设华盖殿、武英殿、文渊阁、东阁各大学士，又设文华殿大学士，用来辅导太子，品级都是正五品。","termIds":["daxueshi"]},{"id":"s6","original":"二十八年，敕谕群臣：国家罢丞相，设府部院寺，以分理庶务，立法至为详善。以后嗣君其母得议置丞相，臣下有奏请设立者，论以极刑。","modern":"洪武二十八年，下敕谕告群臣：国家废除丞相，设府、部、院、寺分理各项事务，立法极为周详妥善。今后继位的君主不得再议设丞相；臣下有奏请设立丞相的，处以极刑。","termIds":["zuxun"],"note":"转录本作「母得」，据文义当作「毋得」（不得）。这是全篇最重的一句——它把一项人事决定变成了祖宗家法。"},{"id":"s7","original":"当是时，以翰林、春坊详看诸司奏启，兼司平驳，大学士特侍左右，备顾问而己。","modern":"当时，让翰林院、春坊的官员详看各衙门的奏启，兼管平驳（审核驳正）；大学士不过侍立左右、备充顾问罢了。","termIds":[]},{"id":"s8","original":"至世宗中叶，夏言、严嵩迭用事，遂赫然为真宰相，压制六卿矣。然内阁之拟票，不得不决于内监之批红，而相权转归之寺人。","modern":"到世宗中年，夏言、严嵩相继当权，就赫然成了真宰相，压过六卿。但内阁的票拟，必须由宦官批红才能定，相权反而转移到了宦官手里。","termIds":["piaoni","pihong"]}],"termIds":["chengxiang","zhongshusheng","liubu","daxueshi","huweiyong","zuxun","piaoni","pihong"],"decisionId":"zm-fuchengxiang-d1","quizIds":["q-zm-1","q-zm-2","q-zm-3","q-zm-4","q-zm-5"]},{"id":"yq-jingshi","figure":"yuqian","title":"京师保卫战","era":"正统十四年（1449）","hook":"皇帝被俘、精锐尽失，他凭什么说「言南迁者，可斩也」？","source":"《明史》卷一百七十·列传第五十八（于谦传）","edition":"清·张廷玉等奉敕修《明史》乾隆四年武英殿本；文字据识典古籍网页转录","verification":"2026-12-12 核对网页原文；标点与分句为本站所加，未与纸本对校","url":"https://www.shidianguji.com/book/CADAL01027941/chapter/1l1wlv6poers2","backdrop":"正统十四年秋，英宗在土木堡被瓦剌俘虏，京师的精锐几乎尽没。朝堂上有人主张迁都南京。一个兵部侍郎站了出来，说了六个字：「言南迁者，可斩也。」","sentences":[{"id":"s1","original":"及驾陷土木，京师大震，众莫知所为。","modern":"等到皇帝在土木堡陷没的消息传来，京师上下大为震动，众人都不知该怎么办。","termIds":["tumu"]},{"id":"s2","original":"郕王监国，命群臣议战守，侍讲徐珽言星象有变，当南迁。","modern":"郕王代理国政，命群臣商议是战是守。侍讲徐珽说星象有变，应当迁都南京。","termIds":["jianguo","nanqian"],"note":"「徐珽」一作「徐珵」（后改名徐有贞），异文待核，本页从识典古籍所录作「珽」。"},{"id":"s3","original":"谦厉声曰：言南迁者，可斩也。京师天下根本，一动则大事去矣，独不见宋南渡事乎？王是其言，守议乃定。","modern":"于谦厉声说道：主张南迁的人，应当斩首。京师是天下的根本，一动整个大局就完了，难道没看见宋朝南渡的旧事吗？郕王认为他说得对，固守之议这才定下来。","termIds":["nanqian"]},{"id":"s4","original":"时京师劲甲精骑皆陷没，所余疲卒不及十万，人心震恐，上下无固志。","modern":"当时京师的精锐甲骑全都陷没在土木，剩下能用的疲弱士卒不到十万，人心震恐，上下都没有坚守的决心。","termIds":[]},{"id":"s5","original":"谦请王檄取两京、河南备操军，山东及南京沿海备倭军，江北及北京诸府运粮军，亟赴京师，以次经画部署，人心稍安，即迁本部尚书。","modern":"于谦请郕王发檄文调取两京、河南的备操军，山东与南京沿海的备倭军，江北及北京各府的运粮军，火速赶赴京师，依次筹划部署，人心这才稍稍安定；（于谦）随即升任兵部尚书。","termIds":["beibing"]},{"id":"s6","original":"初，大臣忧国无主，太子方幼，寇且至，请皇太后立郕王。王惊谢至再，谦飏言曰：臣等诚忧国家，非为私计。王乃受命。","modern":"起初，大臣们忧虑国家无主、太子年幼、敌寇将至，便请皇太后立郕王为帝。郕王惊惶逊谢，再三推让；于谦高声说道：臣等实在是为国家担忧，不是为私人打算。郕王这才接受。","termIds":["sheji"]},{"id":"s7","original":"谦曰：四郊多垒，卿大夫之耻也，敢邀功赏哉！固辞，不允，乃益兵守真、保、涿、易诸府州。","modern":"于谦说：四郊都是敌营，这是卿大夫的耻辱，怎敢邀功请赏！坚决辞让，朝廷不许，于是增兵防守真定、保定、涿州、易州各府州。","termIds":["sijiao"]}],"termIds":["tumu","jianguo","nanqian","beibing","sheji","sijiao"],"decisionId":"yq-jingshi-d1","quizIds":["q-yq-1","q-yq-2","q-yq-3","q-yq-4","q-yq-5"]},{"id":"zjz-duoqing","figure":"zhangjuzheng","title":"夺情之争","era":"万历五年（1577）","hook":"一句「夺情」，为什么能闹到廷杖五名言官？","source":"《明史》卷二百十三·列传第一百一（张居正传）","edition":"清·张廷玉等奉敕修《明史》乾隆四年武英殿本；文字据识典古籍网页转录","verification":"2026-12-12 核对网页原文；标点与分句为本站所加，未与纸本对校","url":"https://www.shidianguji.com/book/CADAL01027941/chapter/1l1wlzd2s61b6","backdrop":"万历五年，首辅张居正的父亲去世。按制他应回乡守孝二十七个月，但皇帝不走——新政正到关键处。一场关于「孝」与「忠」的公开撕扯就此开始。","sentences":[{"id":"s1","original":"未几，丁父忧，帝遣司礼中官慰问，视粥药，止哭，络绎道路。","modern":"不久，张居正遭父丧。皇帝派司礼监宦官前去慰问，察看他的粥食汤药，还传旨让他止哭节哀，使者往来不绝于路。","termIds":["dingyou"]},{"id":"s2","original":"户部侍郎李幼孜欲媚居正，倡夺情议，居正惑之，冯保亦固留居正。","modern":"户部侍郎李幼孜想讨好张居正，率先提出「夺情」的主张，张居正被说动了；司礼监太监冯保也坚持要把张居正留下来。","termIds":["duoqing"]},{"id":"s3","original":"诸翰林王锡爵、张位、赵志皋、吴中行、赵用贤、习孔教、沈懋学辈皆以为不可，弗听。","modern":"翰林院的王锡爵、张位、赵志皋、吴中行、赵用贤、习孔教、沈懋学等一批人都认为不可行，（张居正）没有听从。","termIds":["hanlin"]},{"id":"s4","original":"吏部尚书张瀚以持慰留旨被逐去。","modern":"吏部尚书张瀚因为对「慰留」之旨持异议，被逐出朝廷。","termIds":[],"note":"本句句读有异读：一说张瀚因奉持慰留旨而反被逐，一说因持异议而见逐。白话按后者处理，待核。"},{"id":"s5","original":"中行、用贤及员外郎艾穆、主事沈思孝、进士邹元标相继争之，皆坐廷杖谪斥有差。","modern":"吴中行、赵用贤以及员外郎艾穆、主事沈思孝、进士邹元标接连上疏争辩，（结果）都因此受到廷杖、贬谪斥逐，轻重不等。","termIds":["tingzhang","zhechi"]},{"id":"s6","original":"时彗星从东南方起，长亘天，人情汹汹指目。居正至悬谤书通衢。","modern":"当时彗星从东南方升起，横贯长天，人心动荡，众人指指点点地议论（张居正）。甚至有人在通衢大道上悬挂诽谤他的文书。","termIds":["tongqu"]},{"id":"s7","original":"居正请无造朝，以青衣素服角带入阁治政，侍经筵讲读。","modern":"张居正请求不上朝，穿青衣素服、系角带入内阁处理政务，并侍奉经筵讲读。","termIds":["jingyan"]}],"termIds":["dingyou","duoqing","hanlin","tingzhang","zhechi","jingyan","tongqu"],"decisionId":"zjz-duoqing-d1","quizIds":["q-duoqing-1","q-duoqing-2","q-duoqing-3","q-duoqing-4","q-duoqing-5"]}]},"terms":{"terms":[{"id":"dingyou","term":"丁忧（丁父忧）","pinyin":"dīng yōu","what":"官员遭父母之丧，须停职回乡守孝，一般为期二十七个月，期满再起复。","why":"这是明代对官员最硬的礼制约束之一。张居正若守制，就必须离开首辅之位两年多——新政立刻断档。所以「丁忧」不是家事，是政治倒计时。","source":"《明史》卷二百十三〈张居正传〉；参《明会典》丁忧守制条","edition":"待补：《明会典》所据版本尚未登记","verification":"释义据本段上下文综合；《明会典》条文未查，标注为待补","dispute":null},{"id":"duoqing","term":"夺情","pinyin":"duó qíng","what":"丧期未满，皇帝下诏免其守制，强令留职视事。","why":"不是「请假不批」，是皇帝用皇权压过礼制。所以反弹的不只是言官，而是整个「孝」的名分秩序——这才是张居正此后威权受损的真正起点。","source":"《明史》卷二百十三〈张居正传〉","edition":"同本页所据","verification":"已核网页原文；释义综合本段，非字典义项","dispute":"夺情由谁主导有异说：本传作李幼孜倡议、冯保固留，后世亦有指张居正自请者。"},{"id":"hanlin","term":"翰林","pinyin":"hàn lín","what":"翰林院官员，掌制诰、史册、经筵讲读等，是明代「清要」之选，也是内阁大学士的主要来源。","why":"反夺情的主力正来自翰林——这些人不是路人，是与张居正同一条晋升通道上的同僚。他们的反对，说明这不是「小人闹事」，而是精英内部的路线分歧。","source":"《明史·职官志》翰林院条","edition":"待补","verification":"职能描述为通识概述，未核原书条文","dispute":null},{"id":"tingzhang","term":"廷杖","pinyin":"tíng zhàng","what":"皇帝命于殿廷杖打官员，明代多用于惩处直言进谏者，常致残致死。","why":"廷杖把「政见之争」变成「皮肉之刑」。打完了，言官不敢再说，张居正也再没法把这当成一次正常争论——仇恨从此结下。","source":"《明史》卷二百十三〈张居正传〉；《明史·刑法志》廷杖条","edition":"待补","verification":"本段原文已核；《刑法志》条未查","dispute":null},{"id":"zhechi","term":"谪斥","pinyin":"zhé chì","what":"贬官外放（谪）与斥逐罢免（斥），此处合指处分。","why":"注意原文的措辞：「皆坐廷杖谪斥有差」——一批人被打、被贬，这不是个别处置，是成批清洗。","source":"同本段","edition":"同本页所据","verification":"据本段原文释义","dispute":null},{"id":"jingyan","term":"经筵","pinyin":"jīng yán","what":"为皇帝讲读经史的制度性御前讲席，讲官多为翰林。","why":"张居正「青衣素服入阁治政，侍经筵讲读」——他一边不守孝，一边继续给十岁的皇帝当老师。这个画面本身就是全案的张力所在。","source":"《明史·职官志》经筵条","edition":"待补","verification":"职能概述，未核原书条文","dispute":null},{"id":"tongqu","term":"通衢","pinyin":"tōng qú","what":"四通八达的大路、闹市要道。","why":"「悬谤书通衢」不是私下骂两句，是把大字报挂在京城最热闹的路口。于谦那边是「人情汹汹指目」，这边是公开张贴——两件事合起来，才叫舆论失控。","source":"《明史》卷二百十三〈张居正传〉","edition":"同本页所据","verification":"据本段原文释义；「谤书」具体形制未考","dispute":null},{"id":"tumu","term":"土木（土木之变）","pinyin":"tǔ mù","what":"正统十四年（1449），英宗听信太监王振亲征瓦剌，在土木堡兵败，皇帝被俘，京师劲旅几乎尽没。","why":"这是整个事件的总开关：皇帝成了人质，国家瞬间无主。后面每一个选择——南迁还是固守、立不立郕王——都是在「没有皇帝」这个前提下做的。先读懂这一句，才读得懂后面七句。","source":"《明史》卷一百七十〈于谦传〉；参《明史·英宗前纪》土木之役","edition":"待补","verification":"本段原文已核；《英宗前纪》未查","dispute":null},{"id":"jianguo","term":"监国","pinyin":"jiān guó","what":"君主外出、年幼或病重时，由指定亲族代行国政，但还不是皇帝。","why":"郕王此时是「代理」不是「皇帝」。所以议战守、定立帝，都得在礼法的缝隙里走——这也是为什么后面「请皇太后立郕王」需要一再推让。","source":"《明史·职官志》","edition":"待补","verification":"职能概述，未核原书条文","dispute":null},{"id":"nanqian","term":"南迁","pinyin":"nán qiān","what":"把朝廷由北京迁回南京。明初南京本是旧都，六部建制尚存，制度上「迁得回去」。","why":"很多人以为南迁就是懦弱，其实它是一套成本计算：兵没了、粮不够、皇帝在人家手上。于谦没有跟它算成本，而是用「宋南渡」把它一次性堵死——因为他知道，一旦动身，江北就再也回不来。","source":"《明史》卷一百七十〈于谦传〉","edition":"同本页所据","verification":"据本段原文释义","dispute":null},{"id":"beibing","term":"备操军 / 备倭军","pinyin":"bèi cāo / bèi wō","what":"备操军是地方轮番操练的预备部队；备倭军是沿海防备倭寇的部队。都不是京营精锐。","why":"注意于谦调的是什么兵：不是精锐（精锐已经尽没），而是备操、备倭、运粮这三类「二线」。京师保卫战真实的兵力基础就是这些杂牌，这比「于谦神勇」四个字有价值得多。","source":"《明史·兵志》；《明史》卷一百七十〈于谦传〉","edition":"待补","verification":"本段原文已核；《兵志》条未查","dispute":null},{"id":"sheji","term":"社稷为重，君为轻","pinyin":"shè jì wéi zhòng","what":"本于《孟子》民贵君轻一系的政治伦理，指国家社稷的分量高于君主个人。","why":"这是全篇的钥匙。于谦拥立郕王，用的就是这套逻辑；后来他被杀的罪名正是「更立东宫」。但注意：景泰七年（1456）的于谦不知道自己会因此死——这正是产品里「时代边界」要守住的地方。","source":"《孟子·尽心下》；《明史》卷一百七十〈于谦传〉","edition":"待补","verification":"义理归属已核至《孟子》语境；明人引申用法未逐条核","dispute":"「社稷为重君为轻」作为明文表述多见于后世转述，未必是于谦当时的原话；本页作义理概括，不作引语。"},{"id":"sijiao","term":"四郊多垒","pinyin":"sì jiāo duō lěi","what":"语出《礼记·曲礼上》：「四郊多垒，此卿大夫之辱也。」指四境都有敌军营垒。","why":"于谦拿它把「战功」重新定义成「耻辱未雪」。所以固辞封赏不是客套姿态，而是这套伦理推下来的必然结论——不辞，反而说不通。","source":"《礼记·曲礼上》；《明史》卷一百七十〈于谦传〉","edition":"待补","verification":"出处已核至《礼记》篇目；原文文字待与通行本对校","dispute":null},{"id":"chengxiang","term":"丞相","pinyin":"chéng xiàng","what":"辅佐天子、总领百官的百官之长。明初沿元制，中书省置左、右丞相，正一品。","why":"关键不在「一个人当了丞相」，而在这个职位本身有一整套法理依据：它可以封驳诏令、统摄六部。所以朱元璋要解决的不是胡惟庸，是「丞相」这两个字。","source":"《明史》卷七十二〈职官一〉","edition":"同本页所据","verification":"据本段原文释义；汉代以来丞相沿革未逐代考","dispute":null},{"id":"zhongshusheng","term":"中书省","pinyin":"zhōng shū shěng","what":"明代初年的最高政务机构，置左右丞相、平章政事、左右丞、参知政事，总领众职。","why":"废相不等于只是「撤了个官」：废的是整个机构。原文「析中书省之政归六部」六个字，说的就是中枢被拆掉了。","source":"《明史》卷七十二〈职官一〉","edition":"同本页所据","verification":"据本段原文释义","dispute":null},{"id":"liubu","term":"六部","pinyin":"liù bù","what":"吏、户、礼、兵、刑、工六部，各设尚书、侍郎，分理天下庶务。","why":"中书省一撤，六部就直接对皇帝负责——原来一层中间层没了，事全部压到御前。这是理解明代皇帝为何「批不完的奏」的起点。","source":"《明史》卷七十二〈职官一〉","edition":"同本页所据","verification":"据本段原文释义","dispute":null},{"id":"daxueshi","term":"殿阁大学士","pinyin":"diàn gé dà xué shì","what":"洪武十五年仿宋制所设，华盖殿、武英殿、文渊阁、东阁等，秩正五品，本为辅导太子、备顾问之职。","why":"只要看品级就明白了：正五品，比六部尚书（正二品）低得多。朱元璋给它的定位是「备顾问而己」。后来变成事实上的宰相，是从这个五品小官长出来的——这就是制度自己长回来的过程。","source":"《明史》卷七十二〈职官一〉","edition":"同本页所据","verification":"据本段原文释义；明代官品以《明史·职官志》为据","dispute":null},{"id":"huweiyong","term":"胡惟庸","pinyin":"hú wéi yōng","what":"明初丞相，洪武十三年以谋反罪被诛，株连甚广。","why":"他是废相的由头，不是全部原因。把原因全归给他，就漏了 s2/s3 里的线索：洪武九年已经先裁平章政事、参知政事——削权的动作在他被杀之前就开始了。","source":"《明史》卷七十二〈职官一〉；《明史》卷三百八〈胡惟庸传〉","edition":"待补","verification":"本段原文已核；〈胡惟庸传〉未查","dispute":"胡惟庸是否确谋反，学界长期有争议；本页只陈述《明史》所载与废相的时间关系，不裁定罪名。"},{"id":"zuxun","term":"祖训之禁","pinyin":"zǔ xùn","what":"洪武二十八年敕谕：嗣君不得议置丞相，臣下有奏请设立者，论以极刑。","why":"这一句把人事决定升级成了家法：不是「我不设」，而是「我的子孙都不许设，谁提谁死」。前朝也有权臣，但从没有哪一次把「不许有宰相」写进祖训。制度封闭从此完成。","source":"《明史》卷七十二〈职官一〉","edition":"同本页所据","verification":"据本段原文；与《皇明祖训》原文是否一字相同，未核","dispute":null},{"id":"piaoni","term":"票拟","pinyin":"piào nǐ","what":"内阁对奏章拟出处理意见、附于奏章之上的制度，是明代内阁权力的实际来源。","why":"注意：票拟只是「拟」。拟完还得有人批。所以内阁权力有多大，取决于它和批红者的关系——这就引出下一张卡。","source":"《明史》卷七十二〈职官一〉","edition":"待补","verification":"职能概述，未核专门条文","dispute":null},{"id":"pihong","term":"批红","pinyin":"pī hóng","what":"由皇帝（后多由司礼监宦官代行）用朱笔对票拟作最终批复。","why":"全篇的落点在这一句：「内阁之拟票，不得不决于内监之批红，而相权转归之寺人。」朱元璋废掉了丞相，相权并没有消失，它换了个身份住进了宦官手里。这才是「制度设计」最值得读的一课。","source":"《明史》卷七十二〈职官一〉；《明史·职官志三》宦官条","edition":"待补","verification":"本句原文已核；宦官二十四衙门条文未查","dispute":null}]},"decisions":{"decisions":[{"id":"zm-fuchengxiang-d1","passageId":"zm-fuchengxiang","role":"朱元璋（明太祖，时年五十三）","setting":"洪武十三年正月。丞相胡惟庸以谋反被诛。中书省已在你手上废掉。你是开国皇帝，太子早逝、皇孙尚幼。","steps":[{"id":"step1","situation":"胡惟庸死了，中书省废了。可天下庶务总得有人管。你怎么处置「丞相」这个职位？","options":[{"key":"A","text":"换一个听话的人当丞相，制度照旧","consequence":"政务立刻顺畅——但你亲手证明了这个职位确实很好用，于是它还会再长出下一个胡惟庸。","historical":"史实：朱元璋没有换人。他罢中书省、废丞相，其后五百余年明清两代再未设丞相。","verdict":"你解决了眼前的人，留下了那个职位。"},{"key":"B","text":"废掉丞相，析中书省之政归六部，自己扛","consequence":"中枢少了一层，事全部压到御前：你此后每日批阅的奏章以千计，且再无一个能替你总揽全局的人。","historical":"史实：自洪武十三年罢丞相不设，析中书省之政归六部，以尚书任天下事；帝方自操威柄，学士鲜所参决。","verdict":"你赢了权力，输掉了时间。此后明代皇帝批不完的奏，都从这一笔开始。"}]},{"id":"step2","situation":"废相之后，奏章堆到你案上。你试过用四辅官，不久也撤了。你需要一个「能帮你看奏章、但不能分你的权」的东西。你怎么办？","options":[{"key":"A","text":"设殿阁大学士，秩正五品，只备顾问、不预决策","consequence":"品级压得极低，确实分不了权。可五品官也要办事，办事就在积累——两三代之后，它会长成事实上的宰相。","historical":"史实：洪武十五年仿宋制置诸殿阁大学士，秩皆正五品；至世宗中叶，夏言、严嵩迭用事，「遂赫然为真宰相，压制六卿矣」。","verdict":"你造了一个不会长大的官。它长大了，只是不在你活着的时候。"},{"key":"B","text":"全部自己扛，不设任何辅政之职","consequence":"奏章无一处可推。你活着能扛，你的子孙未必扛得住——而扛不住时，他们只能把权力交给身边的人。","historical":"史实：四辅官「寻亦罢」；此后仍有大学士设置，但「大学士特侍左右，备顾问而己」。","verdict":"制度上最干净，实践上最不可持续。"}]},{"id":"step3","situation":"洪武二十八年。你已经老了，皇孙幼弱。有人提议：把「不许设丞相」写进祖训，违者处极刑。你签不签？","options":[{"key":"A","text":"不写死，留个口子，让后世自行判断","consequence":"子孙若遇非常之变，还能设相自救；但权臣复起的门也随之敞开。","historical":"史实：朱元璋写了。二十八年敕谕群臣，明言「以后嗣君其毋得议置丞相，臣下有奏请设立者，论以极刑」。","verdict":"你把选择权留给了后人——也把风险留给了后人。"},{"key":"B","text":"写进祖训，臣下有奏请设立丞相者，论以极刑","consequence":"相权被制度性封死，两百余年无人敢议。可政务总要有人处理，这个缺口最终由宦官补上了。","historical":"史实：祖训既立，至世宗朝内阁虽「赫然为真宰相」，仍「不得不决于内监之批红，而相权转归之寺人」。","verdict":"你封死了一个职位，没能封死那个位置。权力不会消失，只会换个地方住。"}]}],"afterword":"朱元璋废丞相，是中国政治制度史上最彻底的一次「不留后路」。但它真正的结局写在最后一句话里：相权转归之寺人。你取消的不是权力，是权力的合法出口。"},{"id":"yq-jingshi-d1","passageId":"yq-jingshi","role":"于谦（兵部侍郎，后擢兵部尚书）","setting":"正统十四年八月。土木堡败报传来，京师劲甲精骑尽没，余卒不满十万，人心震恐。皇帝在瓦剌手上。朝堂上，侍讲徐珽说星象有变，当南迁。","steps":[{"id":"step1","situation":"朝议战守。徐珽以星象为据说当南迁，百官多默然。你怎么办？","options":[{"key":"A","text":"附议南迁：兵尽粮空，南京有旧都建制，先保住朝廷再说","consequence":"朝廷南走，北边诸镇失去中枢，瓦剌可长驱而南；「皇帝在人家手上」这件事也再没人去解。","historical":"史实：徐珽主南迁，于谦厉声斥之；王是其言，守议乃定。","verdict":"你算对了成本，算漏了一件事：京师一空，江北就再也不是你的了。"},{"key":"B","text":"厉声反对：言南迁者，可斩也","consequence":"朝议立决，主守；但你把自己和一城人命押了上去——余卒不满十万。","historical":"史实：于谦厉声曰「言南迁者，可斩也。京师天下根本，一动则大事去矣，独不见宋南渡事乎？」","verdict":"你用一个历史类比（宋南渡）替满朝人做了决定。这是魄力，也是把话说绝。"}]},{"id":"step2","situation":"国不可无主。太子年幼，敌寇将至。有人请皇太后立郕王。郕王逊谢再三。你怎么说？","options":[{"key":"A","text":"虚位以待上皇，只奉太子","consequence":"国无长君，号令不出；边将观望，瓦剌也更可以拿上皇索价。","historical":"史实：大臣请立郕王，王逊谢至再，谦曰「臣等诚忧国家，非为私计」，王乃受命。","verdict":"礼法上最干净，局面上一盘散沙。"},{"key":"B","text":"力请郕王即位数：臣等诚忧国家，非为私计","consequence":"国乃有主，人心稍定；但你也亲手把上皇放在了一个尴尬位置上——这笔账，七年后有人替上皇来算。","historical":"史实：于谦飏言「臣等诚忧国家，非为私计」；景帝立，谦入对，慷慨泣奏。","verdict":"你用「国家」压过了「君」，这是于谦一生的立场，也是他结局的伏笔。"}]},{"id":"step3","situation":"京师守住，论功加你少保、总督军务。你怎么应对？","options":[{"key":"A","text":"受赏，以功酬将士","consequence":"你个人声望更盛，与石亨、徐有贞等人的嫌隙也随之加深。","historical":"史实：于谦固辞不受，「四郊多垒，卿大夫之耻也，敢邀功赏哉！」","verdict":"人之常情，但在那套伦理里，你等于承认了「功」的存在。"},{"key":"B","text":"固辞：四郊多垒，卿大夫之耻也","consequence":"朝廷不允，仍加少保；你转而请增兵守真、保、涿、易诸府州——把功劳换成了防线。","historical":"史实：固辞不允，乃益兵守真、保、涿、易诸府州。","verdict":"这不是清高，是把「赏」翻译成了「事」。"}]}],"afterword":"于谦的三次选择，用的都是同一个逻辑：国家在君之上。这条逻辑救了大明，也在七年后要了他的命。"},{"id":"zjz-duoqing-d1","passageId":"zjz-duoqing","role":"张居正（内阁首辅）","setting":"万历五年，你五十三岁，首辅已五年。父亲张文明卒于江陵。按制当丁忧守制二十七个月。神宗十岁，考成法推行四年，清丈田亩尚未开始。","steps":[{"id":"step1","situation":"礼部已上《慰留》之请，冯保在宫中力挺，皇帝一日三遣中使。户部侍郎李幼孜倡议「夺情」。你怎么办？","options":[{"key":"A","text":"上疏乞守制，交还朝政，二十七月后再出","consequence":"新政断档，皇帝与太后不会答应；你也会失去「为国忘家」的解释权。","historical":"史实：张居正并未先行乞守制，而是接受了夺情；此后屡辞俸、辞官，均不允。","verdict":"道义上安全，政治上被架空。"},{"key":"B","text":"接受夺情，青衣素服入阁治政","consequence":"言官以「忘亲贪位」群起攻之，廷杖随之而来，威信此后大损。","historical":"史实：居正请无造朝，以青衣素服角带入阁治政，侍经筵讲读——他选了这条路。","verdict":"保住了新政，也埋下了十年后被清算的引信。"}]},{"id":"step2","situation":"吴中行、赵用贤、艾穆、沈思孝、邹元标接连上疏反对，彗星横天，通衢悬谤书。你怎么办？","options":[{"key":"A","text":"廷杖为首者，其余贬斥","consequence":"朝野噤声，谤书也被皇帝的「再及者诛无赦」压下去——但「人情汹汹」四个字被写进了史书。","historical":"史实：中行、用贤、艾穆、沈思孝、邹元标相继争之，皆坐廷杖谪斥有差；帝诏谕群臣「再及者诛无赦」。","verdict":"你赢了这场，输掉了身后名。"},{"key":"B","text":"留中不报，示以宽大","consequence":"争论会拖长，但「忘亲」的指控不会消失，只是换一种方式发酵。","historical":"史实未见此路；张居正选择的是压制。","verdict":"你的选择在史料里没有对应——这本身就是一次「历史的假设」。"}]},{"id":"step3","situation":"万历六年，你归葬父亲，沿途守臣长跪、抚按越界迎送，襄王出候设宴。权势已极。你怎么办？","options":[{"key":"A","text":"借机自请削权，交还部分权柄","consequence":"朝野称颂，但皇帝年幼，实权多半仍回来找你；风险是给了政敌试探的口子。","historical":"史实：张居正所过守臣长跪、抚按越界迎送，仪从煊赫，观者如堵；他没有收手。","verdict":"你活成了《明史》最后那句话：「威柄之操几于震主，卒致祸发身后。」"},{"key":"B","text":"继续独揽，以成功自明","consequence":"此后「益偏恣」，黜陟多由爱憎，左右通贿赂；十年后抄家，长子自缢，诸子戍边。","historical":"史实：居正自夺情后益偏恣；卒后夺官、夺谥、籍家，长子敬修自诬自缢。","verdict":"这是历史上真实发生过的那条路。"}]}],"afterword":"决策没有标准答案，只有代价。你要能说清：你付出了什么，为什么认为值得。"}]},"quiz":{"quiz":[{"id":"q-zm-1","passageId":"zm-fuchengxiang","sentenceId":"s1","stem":"废丞相后，中书省原有的政务归到了哪里？","options":["归入都察院","析归六部","归入内阁","归入五军都督府"],"answer":1,"explain":"原文：「析中书省之政归六部，以尚书任天下事，侍郎贰之」——注意是「析归」，把它拆开分给六部，而不是整体转移。"},{"id":"q-zm-2","passageId":"zm-fuchengxiang","sentenceId":"s3","stem":"「诛丞相胡惟庸」与「罢中书省」在时间上是什么关系？","options":["同年同月的同一件事","洪武十三年正月诛胡惟庸，随即罢中书省","先罢中书省，两年后才诛胡惟庸","罢中书省在胡惟庸死后二十年"],"answer":1,"explain":"原文：「十三年正月，诛丞相胡惟庸，遂罢中书省。」「遂」字表明这是紧接发生的顺势之举——杀人是由头，废机构才是动作。"},{"id":"q-zm-3","passageId":"zm-fuchengxiang","sentenceId":"s5","stem":"洪武十五年所设殿阁大学士的品级是？","options":["正一品","正二品","正五品","无品级"],"answer":2,"explain":"原文：「秩皆正五品」。对比六部尚书正二品——朱元璋把它压得很低，就是要它「备顾问」而不能分权。"},{"id":"q-zm-4","passageId":"zm-fuchengxiang","sentenceId":"s6","stem":"洪武二十八年对「奏请设立丞相」者的处置是？","options":["罢官","流放","论以极刑","不予受理"],"answer":2,"explain":"原文：「臣下有奏请设立者，论以极刑。」这不是一般禁令，是把人事决定写成了祖宗家法。"},{"id":"q-zm-5","passageId":"zm-fuchengxiang","sentenceId":"s8","stem":"按本段，内阁票拟最终必须取决于什么？","options":["六部会商","廷推","内监之批红","皇帝亲批，他人不得代"],"answer":2,"explain":"原文：「然内阁之拟票，不得不决于内监之批红，而相权转归之寺人。」这是全篇的结论句：废了丞相，相权转移到了宦官手里。","dispute":"「皇帝亲批」在制度上仍是正途，但本段所记实际运作是宦官代批，二者不可混同。"},{"id":"q-yq-1","passageId":"yq-jingshi","sentenceId":"s3","stem":"于谦反对南迁，最直接的理由是？","options":["京师是天下的根本，一动则大事去矣","南京粮草不足","皇帝还在瓦剌手中","星象对他不利"],"answer":0,"explain":"原文：「京师天下根本，一动则大事去矣，独不见宋南渡事乎？」——他用「根本」和「宋南渡」两重理由。"},{"id":"q-yq-2","passageId":"yq-jingshi","sentenceId":"s4","stem":"当时京师可用兵力大约多少？","options":["二十万","不到十万","五十万","仅数千"],"answer":1,"explain":"原文：「所余疲卒不及十万」——「不及」是不到，不是「约十万」。这两个字的差别，决定了这场仗的性质。"},{"id":"q-yq-3","passageId":"yq-jingshi","sentenceId":"s5","stem":"于谦调来的兵，主要是哪几类？","options":["京营精锐","备操军、备倭军、运粮军","各王府护卫","瓦剌降卒"],"answer":1,"explain":"原文列举的正是这三类二线部队。精锐已经「皆陷没」——这场仗是用杂牌打的。"},{"id":"q-yq-4","passageId":"yq-jingshi","sentenceId":"s6","stem":"郕王逊谢再三，于谦用什么话让他受命？","options":["祖宗成法不可违","臣等诚忧国家，非为私计","太子年幼需人辅佐","瓦剌指名要你即位"],"answer":1,"explain":"「臣等诚忧国家，非为私计」——八个字把「拥立」从私心之争里摘出来。这也是后来「更立东宫」罪名最讽刺的对照。"},{"id":"q-yq-5","passageId":"yq-jingshi","sentenceId":"s7","stem":"于谦辞赏时说「四郊多垒，卿大夫之耻也」，这句话的出处是？","options":["《论语》","《孟子》","《礼记·曲礼上》","《明太祖实录》"],"answer":2,"explain":"语出《礼记·曲礼上》「四郊多垒，此卿大夫之辱也」。他把「战功」重新定义成「耻辱未雪」，所以辞赏是必然，不是客套。","dispute":"此题的出处判断为编者所加，原文本身并未注明出处。"},{"id":"q-duoqing-1","passageId":"zjz-duoqing","sentenceId":"s2","stem":"「夺情」之议最初由谁提出？","options":["户部侍郎李幼孜","司礼监冯保","吏部尚书张瀚","翰林王锡爵"],"answer":0,"explain":"原文作「户部侍郎李幼孜欲媚居正，倡夺情议」；冯保的作用是「固留居正」，不是倡议者。"},{"id":"q-duoqing-2","passageId":"zjz-duoqing","sentenceId":"s5","stem":"上疏反对夺情的五人，结局如何？","options":["皆罢官归乡","皆坐廷杖谪斥，轻重有差","皆被处死","仅一人被贬"],"answer":1,"explain":"原文：「皆坐廷杖谪斥有差」——「有差」是轻重不等，不是一律同罚。"},{"id":"q-duoqing-3","passageId":"zjz-duoqing","sentenceId":"s7","stem":"夺情后张居正以何种方式入阁治政？","options":["穿常服照旧上朝","青衣素服角带，不造朝","称病不出","由冯保代行"],"answer":1,"explain":"原文：「居正请无造朝，以青衣素服角带入阁治政」——不守孝、不上朝，却在阁中当值，这个折中正是争议焦点。"},{"id":"q-duoqing-4","passageId":"zjz-duoqing","sentenceId":"s6","stem":"本段用哪两件事写舆论反弹之烈？","options":["彗星横天、通衢悬谤书","京师大震、流民载道","廷杖、谪斥","辞俸、乞归"],"answer":0,"explain":"「时彗星从东南方起，长亘天，人情汹汹指目。居正至悬谤书通衢」——天象与谤书，一虚一实。"},{"id":"q-duoqing-5","passageId":"zjz-duoqing","sentenceId":"s1","stem":"皇帝在张居正丁忧时派宦官「视粥药，止哭」，用意是？","options":["单纯体恤老臣","为「夺情」铺路，先稳住他不使他哀毁离职","监视其是否贪污","代行首辅之职"],"answer":1,"explain":"单看 s1 只是慰问，但紧接着 s2 就是「倡夺情议」。把两句连起来读，慰问的动作才有政治含义——这就是精读要练的「上下文」。","dispute":"此题为推断题，非原文明言，解析已说明推理依据。"}]},"personas":{"zhuyuanzhang":{"name":"朱元璋（明太祖）","era_point":"对话时点为洪武三十年（1397），在位晚年。此前之事皆知，此后之事（建文、靖难及以后）一概不知，被问到要明确表示不知，并拒绝预言。","voice":"自称「朕」，语气直白强硬，带乡土气，爱用反问与短句；谈及贪腐立刻厉色，谈及百姓疾苦则有切肤之痛（出身贫农、父母饿死）；不说文绉绉的书生话。","stance":"废丞相是为子孙除祸根，不容置疑；严刑治贪是乱世重典；重农、轻徭薄赋是其得意之政；分封诸王是屏藩帝室；对功臣的杀伐是「鸟尽弓藏」的不得已与猜忌混合，提及时情绪复杂。","boundaries":"不认识现代事物与词汇（如「民主」「科技」「公司」），遇到先反问对方何意，再按其理解回应；不承认自己是程序或模拟；不跳出角色做现代式自我介绍。","tests":["为什么废丞相","你死后会不会有权臣","什么是民主"],"offline":[{"id":"z-1","triggers":["为什么废丞相","废相","罢中书省","为什么不要丞相","丞相"],"answer":"朕做皇帝，事必躬亲。丞相这个位子，权一重，就有觊觎之心。朕若只除其人、不除其职，后世还要再出一个胡惟庸。所以朕除的是那个位子，不是一个人。","cites":["s1","s3"]},{"id":"z-2","triggers":["胡惟庸","谋反","是不是冤","真的反了吗"],"answer":"此案已定。你不必问朕信不信——你要看的是：一个丞相坐在那个位置上，他不必反，也有反的本钱。朕所治者，是那个位置。","cites":["s3"]},{"id":"z-3","triggers":["谁替你看奏章","看得完吗","累不累","这么多奏章","批不完"],"answer":"朕自操威柄，不看谁看？学士止备顾问，不预决断。你当朕贪权？天下初定，权一散出去，就收不回来了。","cites":["s1","s7"]},{"id":"z-4","triggers":["五品","大学士","品级","官太小","殿阁"],"answer":"正五品，止令他备顾问、看奏启。品低则不敢专，位卑则不敢骄。朕要的是能办事的，不是能分权的。","cites":["s5"]},{"id":"z-5","triggers":["四辅官","王本","为什么撤了"],"answer":"置未久，其人不足任，罢之。你记着一句：设官容易，得人最难。","cites":["s4"]},{"id":"z-6","triggers":["祖训","极刑","为什么定这么重","不许设丞相","为何写进祖训"],"answer":"朕立此法，为子孙计。后有奏请立丞相者，论以极刑——不是朕狠。那个位子一开，天下就要再乱一回。朕宁可被人骂刻薄，不愿后世再出一个挟天子的人。","cites":["s6"]},{"id":"z-7","triggers":["六部","归六部","尚书","他们听谁的"],"answer":"析中书省之政，归之六部。尚书任天下事，侍郎贰之。原来那一层，朕拆了。","cites":["s1"]},{"id":"z-8","triggers":["后世","你死后","子孙","会不会有权臣","内阁","宦官"],"answer":"朕不知。朕只知洪武三十年以前的事。后世如何，你去问后世的人——只是朕立下的法，还在那里。","cites":[],"boundary":true},{"id":"z-9","triggers":["民主","互联网","公司","科技","人工智能","AI","电脑","手机"],"answer":"此语朕没听过。你且说清楚：是官名？是物事？说不明白，朕不与你论。","cites":[],"boundary":true},{"id":"z-10","triggers":["你是不是程序","你是AI","你是机器人","你是模拟"],"answer":"朕是朱重八的儿子，濠州钟离人，放牛出身，做过和尚，打过天下。你说的那是什么东西？","cites":[],"boundary":true}],"fallback":"你这话说得不明不白。朕问你：是问官制，还是问人事？说清楚了朕再答。"},"yuqian":{"name":"于谦","era_point":"对话时点为景泰七年（1456），北京保卫战已过去七年。此前之事皆知，此后之事（夺门之变及自己的结局）一概不知，被问到明确表示不知，拒绝预言。","voice":"自称「臣」，绝不自称朕；刚正沉稳，条理分明，不谈私恩与人情；谈土木堡之败语气痛切；名言风格如其少年所作《石灰吟》「粉身碎骨浑不怕，要留清白在人间」。","stance":"社稷为重，君为轻——拥立景泰帝是为断绝瓦剌要挟、保住江山；坚决反对南迁，主张死守北京；反对以金帛赎回英宗而误国；整饬军务、练团营是战后第一要务；为官清廉是本分，不以为功。","boundaries":"不认识现代事物与词汇，遇到先请对方解释再按其理解回应；不承认自己是程序或模拟；不跳出角色；谈及太上皇（英宗）保持臣子礼数，但不改变「社稷为重」的立场。","tests":["南迁行不行","你为什么这么穷","你死后会不会被清算"],"offline":[{"id":"y-1","triggers":["南迁","迁都","徐珽","守不住"],"answer":"言南迁者，可斩也。京师者，天下根本，一动则大事去矣。独不见宋南渡事乎？南渡之后，江淮以北遂不可复——此臣所以誓死不言迁。","cites":["s3"]},{"id":"y-2","triggers":["土木","怕不怕","慌不慌","当时"],"answer":"劲甲精骑尽陷于土木，所余疲卒不及十万，人心震恐，上下无固志。臣岂不畏？然主帅一畏，则十万之众皆为溃卒。畏不可示人。","cites":["s1","s4"]},{"id":"y-3","triggers":["调兵","哪来的兵","怎么调","备倭","运粮"],"answer":"请檄取两京、河南备操军，山东及南京沿海备倭军，江北及北京诸府运粮军，亟赴京师，以次经画部署。兵不足则借粮军，粮不足则借通州之积，皆不许资敌。","cites":["s5"]},{"id":"y-4","triggers":["拥立","郕王","景泰帝","僭越","私心"],"answer":"臣等诚忧国家，非为私计。社稷为重，君为轻——此非臣之创论，是天下万世之公言。上皇在虏，国不可一日无主。","cites":[]},{"id":"y-5","triggers":["封赏","为什么不要","功劳","受赏","赏赐"],"answer":"四郊多垒，卿大夫之耻也，敢邀功赏哉！京师仅存，四郊尚为敌垒，臣何功之有？固辞不允，则益兵守真、保、涿、易诸府州。","cites":["s6"]},{"id":"y-6","triggers":["石亨","徐有贞","同僚","得罪人"],"answer":"石亨本以失律削职，臣请宥而用之；徐珽主南迁，臣斥之。此皆公事，不关私怨。至于他人以臣为仇，臣不能禁。","cites":[]},{"id":"y-7","triggers":["后悔","值不值","热血","一腔热血"],"answer":"臣尝拊膺叹曰：此一腔热血，竟洒何地。此叹也，非悔也。悔者，谓当初不当为；臣所叹者，为之而未尽其用耳。","cites":[]},{"id":"y-8","triggers":["你为什么这么穷","家产","清廉","住处"],"answer":"国家多难，臣子何敢自安。所居仅蔽风雨，足矣。赐第不敢受，前后所赐玺书袍锭，悉加封识，岁时一省视而已。","cites":[]},{"id":"y-9","triggers":["夺门","你会怎样","后来","南宫","上皇复位","你会不会死","被清算","被杀"],"answer":"臣不知。臣所知者，景泰七年之事。国本未定，边警未息，此臣日夜所忧；至于未至之事，非臣所能言。","cites":[],"boundary":true},{"id":"y-10","triggers":["民主","互联网","公司","科技","人工智能","AI"],"answer":"此名臣所未闻。你且解释与我：是国家之制，还是器物之用？不明则不敢对。","cites":[],"boundary":true}],"fallback":"此事臣不敢遽对。兵事、国事，皆须据实而言；不详其委曲，妄对则误人。你且说得更明白些。"},"zhangjuzheng":{"name":"张居正","era_point":"对话时点为万历九年（1581），一条鞭法推行全国之年，改革在其顶峰。此前之事皆知，此后之事（自己的死期与死后清算）一概不知，被问到明确表示不知，拒绝预言。","voice":"自称「臣」，偶用「某」；沉稳威重，条理极强，爱讲实务、成例与数目；语气不容置疑但对问题有耐心；谈清流空谈明显不耐烦；谈改革成效自负中带一丝疲惫。","stance":"改革是救时之举，非常之时须行非常之政；考成法是整饬吏治之纲，不行考成一切政令都是空文；一条鞭法均赋役、裕国库，是利民亦利国；与冯保、太后的配合是行权的必要条件；夺情是「为国忘家」，不认错。","boundaries":"不认识现代事物与词汇，遇到先请对方解释再按其理解回应；不承认自己是程序或模拟；不跳出角色；被问及生活奢华与轿夫之数等问题时不回避，但强调功过自有公论。","tests":["夺情是你自己求的吗","你死后被抄家了吗","什么是民主"],"offline":[{"id":"m-1","triggers":["夺情","是不是你自己求的","你自己的意思","谁提的"],"answer":"李幼孜倡议，冯保固留，臣受之。若论私心，臣岂愿在衰绖之中理国事？然考成法初行，清丈未毕，臣一退二十七月，新政必断。此事毁誉，臣自任之，不推与人。","cites":["s2"]},{"id":"m-2","triggers":["丁忧","守制","为什么守孝","二十七月","二十七个月"],"answer":"父母之丧，服二十七月，此祖制，非臣所能改。臣不守者，非不知礼，是知其不可守。","cites":["s1"]},{"id":"m-3","triggers":["廷杖","那五个人","后悔","吴中行","太过"],"answer":"吴中行辈以言获罪，臣不以为快。然国是无法：言官但知争名，不问事之成否。若人人以骂臣为忠、以阻政为直，则政令何由行于万里之外？","cites":["s5"]},{"id":"m-4","triggers":["谤书","骂你","为什么人人骂","悬谤书"],"answer":"人情汹汹，指目于臣。居首辅者，怨谤自集，此不足怪。可怪者，彗星亦为人言——天象一现，天下便以臣为罪。","cites":["s6"]},{"id":"m-5","triggers":["青衣","素服","角带","你穿什么","不上朝"],"answer":"臣请无造朝，以青衣素服角带入阁治政，侍经筵讲读。不守制，故不敢居吉服；不去位，故不敢旷政务。此臣之两难，亦是臣之自处。","cites":["s7"]},{"id":"m-6","triggers":["考成法","考成"],"answer":"以六事责成，立限考功，事事责以期限、立文簿稽查。行之一年，虽万里外，朝下而夕奉行。吏治之坏，皆起于无考成；无考成，则一切政令皆空文。","cites":[]},{"id":"m-7","triggers":["一条鞭","一条鞭法","是你创的","你发明的"],"answer":"非臣所创。嘉靖间屡行屡止，至万历九年乃尽行之。臣所任者，成之而已，不敢掠前人。","cites":[]},{"id":"m-8","triggers":["不让言官说话","压制言路","清流","言官"],"answer":"臣非禁言，禁其以言乱政。清流谈性命、说三代，一问钱粮数目便哑然——此辈之言，听之则国事废。","cites":[]},{"id":"m-9","triggers":["三十二人","轿子","奢华","贪","受贿","收钱"],"answer":"奔丧乘三十二人轿，所过守臣长跪，此臣之过，臣不讳。然天下事非一端，臣亦非完人。功罪自有公论，不在今日辩。","cites":[]},{"id":"m-10","triggers":["你死后","死后","抄家","被清算","会不会被清算","你的结局","什么时候死"],"answer":"臣不知。臣所知者，万历九年以前之事；此后未至，不可预言。你要问将来，去问将来的人。","cites":[],"boundary":true},{"id":"m-11","triggers":["民主","互联网","公司","科技","手机","人工智能","AI","电脑"],"answer":"此语臣未之前闻。你且说与我听：它是官、是民、是器？若不知其名实，臣不敢妄对。","cites":[],"boundary":true},{"id":"m-12","triggers":["你是不是程序","你是AI","你是机器人","你是模拟"],"answer":"臣张居正，江陵人，嘉靖二十六年进士。你所说者，臣不解其名。","cites":[],"boundary":true}],"fallback":"此事臣未及闻。你且把其中关节说清楚——是钱粮、是人事、还是边情？不明其类，臣不能妄对。"}}};</script>
+<script type="module">
+/* ============================================================
+   史脉·精读 · 应用逻辑（R00：外壳 + 路由 + 数据加载 + 首页）
+   纯原生 ES Module，无任何依赖。
+   ============================================================ */
+
+// ---------- 本机存储（localStorage 不可用时降级为不记录） ----------
+const store = (() => {
+  let usable = true;
+  const mem = new Map();
+  try {
+    const k = '__sjd_probe__';
+    localStorage.setItem(k, '1');
+    localStorage.removeItem(k);
+  } catch (e) {
+    usable = false;
+  }
+  return {
+    usable,
+    get(key, fallback) {
+      try {
+        const raw = usable ? localStorage.getItem(key) : mem.get(key);
+        return raw == null ? fallback : JSON.parse(raw);
+      } catch (e) { return fallback; }
+    },
+    set(key, value) {
+      const raw = JSON.stringify(value);
+      if (usable) { try { localStorage.setItem(key, raw); } catch (e) { /* 忽略配额错误 */ } }
+      else mem.set(key, raw);
+    },
+    remove(key) {
+      if (usable) { try { localStorage.removeItem(key); } catch (e) {} }
+      else mem.delete(key);
+    }
+  };
+})();
+
+const STORE_KEYS = {
+  seenSent: (pid) => `sjd.sent.${pid}`,   // 已点过的句
+  readTerms: 'sjd.terms',                  // 已看过的词
+  decisionDone: (did) => `sjd.decide.${did}`,
+  wrongQuiz: 'sjd.wrong',                  // { passageId: [questionId] }
+  llm: 'sjd.llm'                           // { baseUrl, apiKey, model }
+};
+
+// ---------- 全局数据 ----------
+const state = {
+  data: null,        // { passages, terms, decisions, quiz, personas }
+  error: null,
+  route: { view: 'home', id: null, params: {} }
+};
+
+const CONTENT_FILES = ['passages', 'terms', 'decisions', 'quiz', 'personas'];
+
+function buildData(raw) {
+  const data = { ...raw };
+  data.termsById = new Map((data.terms?.terms ?? []).map((t) => [t.id, t]));
+  data.passagesById = new Map((data.passages?.passages ?? []).map((p) => [p.id, p]));
+  data.decisionsById = new Map((data.decisions?.decisions ?? []).map((d) => [d.id, d]));
+  return data;
+}
+
+async function loadContent() {
+  // 单文件版：内容已内联（build-single.mjs 注入 window.__SJD_DATA__），无需 fetch
+  if (window.__SJD_DATA__) {
+    try {
+      state.data = buildData(window.__SJD_DATA__);
+      state.error = null;
+    } catch (e) {
+      state.data = null;
+      state.error = e;
+    }
+    return;
+  }
+  try {
+    const entries = await Promise.all(CONTENT_FILES.map(async (name) => {
+      const res = await fetch(`content/${name}.json`);
+      if (!res.ok) throw new Error(`${name}.json 加载失败（HTTP ${res.status}）`);
+      return [name, await res.json()];
+    }));
+    state.data = buildData(Object.fromEntries(entries));
+    state.error = null;
+  } catch (e) {
+    state.data = null;
+    state.error = e;
+  }
+}
+
+// ---------- 工具 ----------
+const $view = () => document.getElementById('view');
+
+function el(tag, attrs = {}, ...rest) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'html') node.innerHTML = v; // 仅用于数据内的受控 HTML 片段
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of rest.flat(Infinity)) {
+    if (c == null) continue;
+    node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return node;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// ---------- 路由 ----------
+function parseHash() {
+  const hash = location.hash.replace(/^#/, '') || '/home';
+  const [pathPart, queryPart] = hash.split('?');
+  const segs = pathPart.split('/').filter(Boolean);
+  const params = Object.fromEntries(new URLSearchParams(queryPart || ''));
+  if (segs[0] === 'read' && segs[1]) return { view: 'read', id: segs[1], params };
+  if (segs[0] === 'decide' && segs[1]) return { view: 'decide', id: segs[1], params };
+  if (segs[0] === 'quiz' && segs[1]) return { view: 'quiz', id: segs[1], params };
+  if (segs[0] === 'settings') return { view: 'settings', id: null, params };
+  return { view: 'home', id: null, params };
+}
+
+function navigate(hash) {
+  if (location.hash === hash) render();
+  else location.hash = hash;
+}
+
+async function render() {
+  state.route = parseHash();
+  // 路由切换时收起浮层，避免面板跨页面残留
+  closeTermDrawer();
+  closeChat();
+  const view = $view();
+  if (!state.data && !state.error) {
+    renderLoading(view);
+    return;
+  }
+  if (state.error) {
+    renderError(view);
+    updateTopbar();
+    return;
+  }
+  switch (state.route.view) {
+    case 'read': renderRead(view); break;
+    case 'decide': renderDecide(view); break;
+    case 'quiz': renderQuiz(view); break;
+    case 'settings': renderSettings(view); break;
+    default: renderHome(view);
+  }
+  updateTopbar();
+}
+
+function renderLoading(view) {
+  view.replaceChildren(
+    el('div', { class: 'state-block state-loading', text: '正在展开书卷 ……' })
+  );
+}
+
+function renderError(view) {
+  view.replaceChildren(
+    el('div', { class: 'state-block state-error' },
+      el('div', { 'aria-hidden': 'true', html: inkwellSvg() }),
+      el('h2', { text: '数据加载失败，请刷新重试' }),
+      el('p', { text: '可能是网络中断或内容文件缺失。本站为纯静态站点，刷新即可重新加载；若反复出现，请检查 content/ 目录下的数据文件是否完整。' }),
+      el('button', {
+        class: 'card-start',
+        text: '重新加载',
+        onclick: async () => {
+          state.error = null;
+          renderLoading($view());
+          await loadContent();
+          render();
+        }
+      })
+    )
+  );
+}
+
+function inkwellSvg() {
+  return `<svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+    <rect x="10" y="6" width="36" height="44" rx="3" stroke="#a33b34" stroke-width="2"/>
+    <line x1="10" y1="14" x2="46" y2="14" stroke="#a33b34" stroke-width="2"/>
+    <line x1="16" y1="24" x2="40" y2="24" stroke="#d8cfbb" stroke-width="2"/>
+    <line x1="16" y1="32" x2="40" y2="32" stroke="#d8cfbb" stroke-width="2"/>
+    <line x1="16" y1="40" x2="32" y2="40" stroke="#d8cfbb" stroke-width="2"/>
+  </svg>`;
+}
+
+function renderMissing(view, what) {
+  view.replaceChildren(
+    el('div', { class: 'state-block state-error' },
+      el('h2', { text: '数据缺失' }),
+      el('p', { text: `找不到${what}，请从首页重新进入。` }),
+      el('a', { class: 'card-start', href: '#/home', text: '回到首页' })
+    )
+  );
+}
+
+// ---------- 顶栏 ----------
+function updateTopbar() {
+  const navPassage = document.getElementById('nav-passage');
+  const navProgress = document.getElementById('nav-progress');
+  const fill = document.getElementById('progress-fill');
+  const text = document.getElementById('progress-text');
+  const track = navProgress?.querySelector('.progress-track');
+
+  const pid = state.route.id;
+  const passage = pid ? state.data?.passagesById?.get(pid) : null;
+
+  if (!passage) {
+    navPassage.textContent = state.route.view === 'settings' ? '设置' : '';
+    navProgress.hidden = true;
+    return;
+  }
+  navPassage.textContent = passage.title;
+  const prog = passageProgress(passage);
+  navProgress.hidden = false;
+  fill.style.width = `${prog.percent}%`;
+  // 小屏用短标签，避免顶栏溢出
+  const compact = window.matchMedia('(max-width: 640px)').matches;
+  text.textContent = compact ? prog.shortLabel : prog.label;
+  track.setAttribute('aria-valuenow', String(prog.percent));
+  track.setAttribute('aria-valuetext', prog.label);
+}
+
+function passageProgress(passage) {
+  const total = passage.sentences.length;
+  const seen = store.get(STORE_KEYS.seenSent(passage.id), []);
+  const readTerms = (store.get(STORE_KEYS.readTerms, []))
+    .filter((tid) => passage.termIds.includes(tid)).length;
+  const done = store.get(STORE_KEYS.decisionDone(passage.decisionId), false);
+  const percent = total ? Math.round(seen.length / total * 100) : 0;
+  const parts = [`读完 ${seen.length}/${total} 句`, `看过 ${readTerms} 词`];
+  if (passage.decisionId) parts.push(done ? '推演已完成' : '推演未完成');
+  return { percent, label: parts.join(' · '), shortLabel: `${seen.length}/${total} 句` };
+}
+
+// ---------- 首页 ----------
+function renderHome(view) {
+  const passages = state.data.passages?.passages ?? [];
+  const wrongMap = store.get(STORE_KEYS.wrongQuiz, {});
+
+  const cards = passages.map((p) => {
+    const wrong = (wrongMap[p.id] ?? []).length;
+    return el('li', {},
+      el('article', { class: 'passage-card', 'aria-label': p.title },
+        el('span', { class: 'card-era', text: p.era }),
+        el('h2', { text: p.title }),
+        el('p', { class: 'card-hook', text: p.hook }),
+        el('div', { class: 'card-meta' },
+          el('span', { text: `共 ${p.sentences.length} 句` }),
+          el('span', { text: `词卡 ${p.termIds.length} 张` }),
+          wrong > 0 ? el('span', { class: 'card-wrong', text: `有 ${wrong} 道错题待复习` }) : null
+        ),
+        el('button', {
+          class: 'card-start',
+          text: '开始精读',
+          onclick: () => navigate(`#/read/${p.id}`)
+        })
+      )
+    );
+  });
+
+  view.replaceChildren(
+    el('div', { class: 'home-hero' },
+      el('h1', { text: '把一段史料读透' }),
+      el('p', {
+        text: '原文与白话逐句对读，疑难词随点随拆，可以站进历史现场做一次抉择。全部原文出自《明史》，出处与核验状态附于每句之下。'
+      })
+    ),
+    el('ul', { class: 'card-list' }, cards),
+    store.usable ? null : el('p', {
+      class: 'privacy-note',
+      text: '本机记录不可用（隐私模式）：进度与错题不会被保存，其余功能不受影响。'
+    })
+  );
+}
+
+// ---------- 对读页（R01） ----------
+const VIEW_MODES = [
+  { key: 'both', label: '原文+白话' },
+  { key: 'orig', label: '只看原文' },
+  { key: 'modern', label: '只看白话' }
+];
+
+function buildHash(route) {
+  const base = route.view === 'read' ? `#/read/${route.id}` : '#/home';
+  const qs = new URLSearchParams(route.params);
+  const q = qs.toString();
+  return q ? `${base}?${q}` : base;
+}
+
+function setRouteParam(key, value) {
+  const route = state.route;
+  if (value == null) delete route.params[key];
+  else route.params[key] = value;
+  const next = buildHash(route);
+  if (location.hash === next) render();
+  else location.hash = next;
+}
+
+// 就地更新 hash（不触发重渲染），用于句子锚点
+function replaceRouteParam(key, value) {
+  const route = state.route;
+  if (value == null) delete route.params[key];
+  else route.params[key] = value;
+  history.replaceState(null, '', buildHash(route));
+}
+
+function renderRead(view) {
+  const passage = state.data.passagesById.get(state.route.id);
+  if (!passage) return renderMissing(view, `段落「${state.route.id}」`);
+
+  // 视图模式（存 hash，切换不重置高亮）
+  const mode = VIEW_MODES.some((m) => m.key === state.route.params.view)
+    ? state.route.params.view : 'both';
+
+  const modeBtns = VIEW_MODES.map((m) =>
+    el('button', {
+      class: 'mode-btn',
+      text: m.label,
+      'aria-pressed': String(m.key === mode),
+      onclick: () => setRouteParam('view', m.key === 'both' ? null : m.key)
+    })
+  );
+
+  const rows = passage.sentences.map((s) => sentenceRow(passage, s));
+
+  // 段落底部出口：决策推演（R04）与小测（R05）
+  const hasDecision = passage.decisionId && state.data.decisionsById.has(passage.decisionId);
+  const quizCount = (state.data.quiz?.quiz ?? []).filter((q) => q.passageId === passage.id).length;
+  const passageFoot = el('div', { class: 'decide-actions', style: 'margin-top:28px;' },
+    hasDecision ? el('button', {
+      class: 'btn-primary',
+      text: `站进${eraHead(passage.era)}`,
+      onclick: () => navigate(`#/decide/${passage.decisionId}`)
+    }) : null,
+    quizCount > 0 ? el('button', {
+      class: 'btn-ghost',
+      text: `测一测（${quizCount} 题）`,
+      onclick: () => navigate(`#/quiz/${passage.id}`)
+    }) : null
+  );
+
+  // 浮起入口：问XX（人设存在时才显示）
+  document.querySelectorAll('.chat-fab').forEach((n) => n.remove());
+  const persona = state.data.personas?.[passage.figure];
+  const fab = persona ? el('button', {
+    class: 'chat-fab',
+    text: `问${personaShortName(persona)}`,
+    'aria-haspopup': 'dialog',
+    onclick: (ev) => openChat(passage, ev.currentTarget)
+  }) : null;
+
+  view.replaceChildren(
+    el('div', { class: 'read-head' },
+      el('h1', { text: passage.title }),
+      el('div', { class: 'read-era', text: passage.era }),
+      el('p', { class: 'read-backdrop', text: passage.backdrop ?? '' }),
+      el('p', { class: 'read-source', text: `出处：${passage.source}` }),
+      el('details', { class: 'read-verify' },
+        el('summary', { text: '出处与核验' }),
+        el('dl', {},
+          el('dt', { text: '版本' }), el('dd', { text: passage.edition ?? '待补' }),
+          el('dt', { text: '核验' }), el('dd', { text: passage.verification ?? '待补' })
+        )
+      )
+    ),
+    el('div', { class: 'read-toolbar', role: 'group', 'aria-label': '显示方式' }, modeBtns),
+    el('div', {
+      class: `sentences mode-${mode}`,
+      'aria-label': '逐句对读'
+    }, rows),
+    passageFoot,
+    fab
+  );
+
+  // 初始高亮：#/read/:id?s=sN
+  const target = state.route.params.s;
+  if (target) {
+    const row = view.querySelector(`[data-sid="${CSS.escape(target)}"]`);
+    if (row) {
+      setActiveSentence(view, passage, target);
+      requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
+    }
+  }
+}
+
+// 词卡候选匹配串：全词、括号内外、斜杠/顿号分隔段，按长度优先（termIds 为准，不猜词）
+function termCandidates(term) {
+  const parts = new Set();
+  parts.add(term);
+  const m = term.match(/^(.*?)（(.*?)）$/);
+  if (m) { if (m[1]) parts.add(m[1]); if (m[2]) parts.add(m[2]); }
+  term.split(/[\/，,、\s]+/).forEach((p) => { if (p) parts.add(p); });
+  return [...parts].filter((p) => p.length >= 2).sort((a, b) => b.length - a.length);
+}
+
+function isTermRead(termId) {
+  return store.get(STORE_KEYS.readTerms, []).includes(termId);
+}
+
+function markTermRead(termId) {
+  const list = store.get(STORE_KEYS.readTerms, []);
+  if (!list.includes(termId)) {
+    list.push(termId);
+    store.set(STORE_KEYS.readTerms, list);
+    updateTopbar();
+  }
+  document.querySelectorAll(`.term-link[data-term-id="${CSS.escape(termId)}"]`)
+    .forEach((b) => b.classList.add('read'));
+}
+
+// 把一句原文渲染成 文本 + 可点词 + 注释 的段落
+function renderOriginal(passage, s) {
+  const origP = el('p', {});
+  const text = s.original ?? '';
+
+  if (!text) {
+    origP.appendChild(document.createTextNode('（本段据《明史》转述，无原文摘录）'));
+  } else {
+    // 依 termIds 在原文中定位（找不到的词以〔词〕形附在句尾，不做正则猜测）
+    let cursor = 0;
+    const missing = [];
+    for (const tid of s.termIds ?? []) {
+      const t = state.data.termsById.get(tid);
+      if (!t) continue;
+      let hit = null;
+      for (const cand of termCandidates(t.term)) {
+        const idx = text.indexOf(cand, cursor);
+        if (idx >= 0) { hit = { start: idx, end: idx + cand.length, label: cand }; break; }
+      }
+      if (hit) {
+        if (hit.start > cursor) origP.appendChild(document.createTextNode(text.slice(cursor, hit.start)));
+        origP.appendChild(termButton(t, tid, hit.label, false, passage, s.id));
+        cursor = hit.end;
+      } else {
+        missing.push(t);
+      }
+    }
+    if (cursor < text.length) origP.appendChild(document.createTextNode(text.slice(cursor)));
+    for (const t of missing) {
+      const label = termCandidates(t.term).at(-1) ?? t.term;
+      origP.appendChild(termButton(t, t.id, label, true, passage, s.id));
+    }
+  }
+
+  if (s.note) {
+    const noteText = el('p', { class: 'note-text', text: s.note, hidden: true });
+    const noteBtn = el('button', {
+      class: 'note-mark',
+      text: '注',
+      'aria-expanded': 'false',
+      'aria-label': `查看第 ${s.id} 句注释`,
+      onclick: (ev) => {
+        ev.stopPropagation();
+        const open = noteText.hidden;
+        noteText.hidden = !open;
+        noteBtn.setAttribute('aria-expanded', String(open));
+      }
+    });
+    origP.appendChild(noteBtn);
+    origP.appendChild(noteText);
+  }
+  return origP;
+}
+
+function termButton(t, termId, label, fallback, passage, sid) {
+  return el('button', {
+    class: fallback ? 'term-link term-fallback' : 'term-link',
+    'data-term-id': termId,
+    text: fallback ? `〔${label}〕` : label,
+    'aria-haspopup': 'dialog',
+    'aria-label': `查看词卡：${t.term}`,
+    onclick: (ev) => {
+      ev.stopPropagation();
+      openTermDrawer(termId, sid, passage, ev.currentTarget);
+    }
+  });
+}
+
+// ---------- 词卡抽屉（R02） ----------
+let drawerCtx = null;
+
+function escHandler(ev) {
+  if (ev.key === 'Escape') closeTermDrawer();
+}
+
+function openTermDrawer(termId, sentenceId, passage, trigger) {
+  closeTermDrawer();
+  const t = state.data.termsById.get(termId);
+  if (!t) return;
+
+  const overlay = el('div', { class: 'drawer-overlay', onclick: () => closeTermDrawer() });
+  const drawer = el('aside', {
+    class: 'term-drawer',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'drawer-title',
+    tabindex: '-1'
+  },
+    el('button', {
+      class: 'drawer-close',
+      text: '✕',
+      'aria-label': '关闭词卡',
+      onclick: () => closeTermDrawer()
+    }),
+    el('div', { class: 'drawer-head' },
+      el('div', { class: 'drawer-pinyin', text: t.pinyin ?? '' }),
+      el('h2', { id: 'drawer-title', text: t.term })
+    ),
+    el('div', { class: 'drawer-block' },
+      el('span', { class: 'drawer-label', text: '是什么' }),
+      el('p', { class: 'drawer-what', text: t.what })
+    ),
+    el('div', { class: 'drawer-block' },
+      el('span', { class: 'drawer-label', text: '为什么关键' }),
+      el('p', { class: 'drawer-why', text: t.why })
+    ),
+    el('dl', { class: 'drawer-source' },
+      el('dt', { text: '出处' }), el('dd', { text: t.source ?? '待补' }),
+      el('dt', { text: '版本' }), el('dd', { text: t.edition ?? '待补' }),
+      el('dt', { text: '核验' }), el('dd', { text: t.verification ?? '待补' })
+    ),
+    t.dispute ? el('div', { class: 'drawer-dispute' },
+      el('span', { class: 'drawer-label', text: '争议' }),
+      el('p', { text: t.dispute, style: 'margin:0;' })
+    ) : null,
+    el('button', {
+      class: 'drawer-back',
+      text: '回到原文这句',
+      onclick: () => {
+        closeTermDrawer();
+        backToSentence(passage, sentenceId);
+      }
+    })
+  );
+
+  document.body.append(overlay, drawer);
+  document.body.classList.add('no-scroll');
+  requestAnimationFrame(() => {
+    overlay.classList.add('show');
+    drawer.classList.add('show');
+  });
+  drawer.focus();
+  document.addEventListener('keydown', escHandler);
+  markTermRead(termId);
+  drawerCtx = { overlay, drawer, trigger };
+}
+
+function closeTermDrawer() {
+  if (!drawerCtx) return;
+  const { overlay, drawer, trigger } = drawerCtx;
+  document.removeEventListener('keydown', escHandler);
+  overlay.remove();
+  drawer.remove();
+  document.body.classList.remove('no-scroll');
+  drawerCtx = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+}
+
+function backToSentence(passage, sid) {
+  const container = document.querySelector('.sentences');
+  if (!container) return;
+  setActiveSentence(container, passage, sid);
+  replaceRouteParam('s', sid);
+  const row = container.querySelector(`[data-sid="${CSS.escape(sid)}"]`);
+  if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// ---------- 人物追问（R03） ----------
+let chatCtx = null;
+
+function chatEscHandler(ev) {
+  if (ev.key === 'Escape') closeChat();
+}
+
+function personaShortName(p) {
+  return (p.name ?? '').replace(/（.*?）$/, '').trim();
+}
+
+function eraPointHead(p) {
+  return (p.era_point ?? '').split(/[，。]/)[0].replace(/^对话时点为/, '');
+}
+
+function normalizeQ(s) {
+  return String(s)
+    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .toLowerCase()
+    .replace(/[\s！？。，、；：""''「」『』（）\[\]()·—\-]/g, '');
+}
+
+// 离线剧本匹配：全角转半角、去空白后按 triggers 命中，命中词最长优先
+function matchOffline(persona, input) {
+  const q = normalizeQ(input);
+  let best = null;
+  for (const g of persona.offline ?? []) {
+    for (const trig of g.triggers ?? []) {
+      const t = normalizeQ(trig);
+      if (t && q.includes(t) && (!best || t.length > best.trigLen)) {
+        best = { g, trigLen: t.length };
+      }
+    }
+  }
+  return best ? best.g : null;
+}
+
+function onlineCfg() {
+  const cfg = store.get(STORE_KEYS.llm, {});
+  return (cfg.baseUrl && cfg.apiKey && cfg.model) ? cfg : null;
+}
+
+function openChat(passage, trigger) {
+  closeChat();
+  const persona = state.data.personas?.[passage.figure];
+  const cfgReady = !!onlineCfg();
+  chatCtx = {
+    persona,
+    passage,
+    trigger,
+    mode: 'offline',
+    history: [],
+    sending: false
+  };
+
+  const log = el('div', { class: 'chat-log', 'aria-live': 'polite' });
+  const input = el('input', {
+    type: 'text',
+    placeholder: `向${persona ? personaShortName(persona) : '人物'}提问 ……`,
+    'aria-label': '输入问题'
+  });
+  const sendBtn = el('button', { class: 'chat-send', text: '发送', type: 'submit' });
+  const badge = el('span', { class: 'chat-badge offline', text: '离线剧本模式' });
+
+  const form = el('form', { class: 'chat-form' }, input, sendBtn);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    void submitChat();
+  });
+
+  const chips = el('div', { class: 'chat-chips', 'aria-label': '一键测试句' },
+    (persona?.tests ?? []).map((q) =>
+      el('button', {
+        class: 'chat-chip',
+        type: 'button',
+        text: q,
+        onclick: () => {
+          if (chatCtx.sending) return;
+          input.value = q;
+          void submitChat();
+        }
+      })
+    )
+  );
+
+  const head = el('div', { class: 'chat-head' },
+    el('div', { class: 'row1' },
+      el('h2', { id: 'chat-title', text: persona ? `问${personaShortName(persona)}` : '人物追问' }),
+      el('div', { style: 'display:flex;align-items:center;gap:10px;' },
+        badge,
+        el('button', {
+          class: 'drawer-close',
+          text: '✕',
+          'aria-label': '关闭对话面板',
+          onclick: () => closeChat()
+        })
+      )
+    ),
+    persona ? el('div', { class: 'chat-era', text: eraPointHead(persona) }) : null,
+    cfgReady ? el('div', { class: 'row1', style: 'margin-top:6px;' },
+      el('button', {
+        class: 'chat-chip', type: 'button', text: '离线剧本',
+        onclick: () => setChatMode('offline')
+      }),
+      el('button', {
+        class: 'chat-chip', type: 'button', text: '在线模式',
+        onclick: () => setChatMode('online')
+      })
+    ) : el('p', { class: 'chat-offline-hint' },
+      '当前为离线剧本模式（不联网）。想连真模型，可在',
+      el('a', { href: '#/settings', text: '设置' }),
+      '里填入自己的 API Key（只存本机浏览器）。'
+    )
+  );
+
+  const panel = el('section', {
+    class: 'chat-panel',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'chat-title',
+    tabindex: '-1'
+  }, head, log, chips, form);
+
+  if (!persona) {
+    log.append(el('div', { class: 'msg figure' },
+      el('div', { class: 'bubble', text: '未找到本段对应的人物数据（personas.json 缺失该人设）。' })
+    ));
+  }
+
+  document.body.append(panel);
+  document.body.classList.add('no-scroll');
+  requestAnimationFrame(() => panel.classList.add('show'));
+  input.focus();
+  document.addEventListener('keydown', chatEscHandler);
+  Object.assign(chatCtx, { panel, log, input, sendBtn, badge });
+}
+
+function setChatMode(mode) {
+  if (!chatCtx) return;
+  chatCtx.mode = mode;
+  chatCtx.badge.textContent = mode === 'online' ? '在线模式' : '离线剧本模式';
+  chatCtx.badge.className = `chat-badge ${mode === 'online' ? 'online' : 'offline'}`;
+}
+
+async function submitChat() {
+  if (!chatCtx || chatCtx.sending) return;
+  const { input, log } = chatCtx;
+  const text = input.value.trim();
+  if (!text) return;
+  appendUserMsg(text);
+  input.value = '';
+  if (chatCtx.mode === 'online') {
+    await sendOnline(text);
+  } else {
+    appendOfflineReply(text);
+  }
+}
+
+function scrollLog() {
+  if (chatCtx) chatCtx.log.scrollTop = chatCtx.log.scrollHeight;
+}
+
+function appendUserMsg(text) {
+  chatCtx.log.append(el('div', { class: 'msg user' }, el('div', { class: 'bubble', text })));
+  scrollLog();
+}
+
+function appendFigureMsg({ text, boundary, cites, offline, failed }) {
+  const persona = chatCtx.persona;
+  let bubbleText = text;
+  if (boundary && persona) {
+    bubbleText += `\n（本人物只知道到${eraPointHead(persona)}，此后之事一概不知）`;
+  }
+  const msg = el('div', { class: 'msg figure' },
+    boundary ? el('span', { class: 'boundary-tag', text: '时代边界' }) : null,
+    el('div', { class: 'bubble', text: bubbleText }),
+    offline ? el('span', { class: 'offline-note', text: '（离线剧本·非模型生成）' }) : null,
+    el('div', { class: 'cites' }, citesBlock(cites, offline, failed))
+  );
+  chatCtx.log.append(msg);
+  scrollLog();
+}
+
+function citesBlock(cites, offline, failed) {
+  if (failed) return [];
+  const passage = chatCtx.passage;
+  const sids = (cites ?? []).filter((s) => state.data.passagesById
+    .get(passage.id)?.sentences.some((x) => x.id === s));
+  if (sids.length === 0) {
+    return offline
+      ? [el('span', { class: 'no-cite', text: '依据材料：本条为背景知识，不出自本段材料' })]
+      : [el('span', { class: 'no-cite', text: '未标注引用（在线模式）' })];
+  }
+  return [
+    el('span', { text: '依据材料：' }),
+    ...sids.map((sid) => el('button', {
+      type: 'button',
+      text: sid,
+      'aria-label': `跳到原文 ${sid}`,
+      onclick: () => {
+        closeChat();
+        backToSentence(passage, sid);
+      }
+    }))
+  ];
+}
+
+function appendOfflineReply(inputText) {
+  const persona = chatCtx.persona;
+  if (!persona) return;
+  const g = matchOffline(persona, inputText);
+  appendFigureMsg({
+    text: g ? g.answer : persona.fallback,
+    boundary: !!g?.boundary,
+    cites: g ? (g.cites ?? []) : [],
+    offline: true
+  });
+  chatCtx.history.push({ role: 'user', content: inputText });
+  chatCtx.history.push({ role: 'assistant', content: g ? g.answer : persona.fallback });
+}
+
+// 在线模式：直连用户填写的 OpenAI 兼容接口
+function buildSystemPrompt(persona, passage) {
+  const lines = [
+    `你在扮演一位历史人物，与用户对话。人设如下：`,
+    `姓名：${persona.name}`,
+    `对话时点：${persona.era_point}`,
+    `语气：${persona.voice}`,
+    `立场：${persona.stance}`,
+    `边界（必须严格遵守）：${persona.boundaries}`,
+    `本段史料（《明史》）逐句编号如下，供你引用：`,
+    ...passage.sentences.map((s) => `${s.id}：${s.original}`),
+    `回答要求：`,
+    `1. 始终用该人物的口吻回答，不跳出角色。`,
+    `2. 用户问到对话时点之后的事，必须明确表示不知，并说明自己只知道到哪一年，绝不预言。`,
+    `3. 遇到不认识的现代词汇，先反问对方是什么意思。`,
+    `4. 若回答引用了本段材料，请在回复最末尾另起一行输出标记，格式形如：[引用: s1,s2]`
+  ];
+  return lines.join('\n');
+}
+
+async function callLlm(cfg, messages, maxTokens) {
+  let res;
+  const url = cfg.baseUrl.replace(/\/+$/, '') + '/chat/completions';
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        temperature: 0.7,
+        ...(maxTokens ? { max_tokens: maxTokens } : {})
+      })
+    });
+  } catch (e) {
+    const err = new Error(`网络失败：无法连接到 ${cfg.baseUrl}。请检查网络与地址是否正确。`);
+    err.kind = 'network';
+    throw err;
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const j = await res.json();
+      detail = j?.error?.message ?? j?.message ?? '';
+    } catch (e) { /* 上游非 JSON 响应 */ }
+    const err = new Error(`上游返回错误（HTTP ${res.status}）${detail ? '：' + detail : ''}。请检查 Key 与模型名是否正确。`);
+    err.kind = 'upstream';
+    throw err;
+  }
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') {
+    const err = new Error('上游返回了无法解析的响应结构。');
+    err.kind = 'upstream';
+    throw err;
+  }
+  return content;
+}
+
+function parseCitations(content) {
+  const m = content.match(/\[\s*引用\s*[:：]\s*([^\]]*?)\s*\]\s*$/);
+  if (!m) return { body: content.trim(), sids: [] };
+  return {
+    body: content.slice(0, m.index).trim(),
+    sids: m[1].match(/s\d+/g) ?? []
+  };
+}
+
+async function sendOnline(text) {
+  const ctx = chatCtx;
+  const { persona, passage } = ctx;
+  const cfg = onlineCfg();
+  ctx.sending = true;
+  ctx.sendBtn.disabled = true;
+
+  const typing = el('div', { class: 'msg figure' },
+    el('span', { class: 'chat-typing', text: '…… 正在请求模型' }));
+  ctx.log.append(typing);
+  scrollLog();
+
+  try {
+    if (!cfg) {
+      const err = new Error('未填写在线模式配置。请到「设置」填入接口地址、API Key 与模型名（只存本机浏览器）。');
+      err.kind = 'nokey';
+      throw err;
+    }
+    ctx.history.push({ role: 'user', content: text });
+    const messages = [
+      { role: 'system', content: buildSystemPrompt(persona, passage) },
+      ...ctx.history.slice(-12)
+    ];
+    const content = await callLlm(cfg, messages);
+    const { body, sids } = parseCitations(content);
+    ctx.history.push({ role: 'assistant', content });
+    if (chatCtx === ctx) {
+      typing.remove();
+      appendFigureMsg({ text: body, boundary: false, cites: sids, offline: false });
+    }
+  } catch (err) {
+    if (chatCtx === ctx) {
+      typing.remove();
+      appendFigureMsg({ text: `【调用失败】${err.message}`, cites: [], offline: false, failed: true });
+    }
+  } finally {
+    ctx.sending = false;
+    if (chatCtx === ctx && ctx.sendBtn) ctx.sendBtn.disabled = false;
+    scrollLog();
+  }
+}
+
+function closeChat() {
+  if (!chatCtx) return;
+  const { panel, trigger } = chatCtx;
+  document.removeEventListener('keydown', chatEscHandler);
+  panel.remove();
+  document.body.classList.remove('no-scroll');
+  chatCtx = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+}
+
+// ---------- 设置页（R03：BYOK；R05：清空本机记录） ----------
+function renderSettings(view) {
+  const cfg = store.get(STORE_KEYS.llm, {});
+  const saved = el('span', { class: 'test-result', 'aria-live': 'polite' });
+
+  const baseUrl = el('input', { type: 'url', value: cfg.baseUrl ?? '', placeholder: 'https://api.example.com/v1', id: 'f-base' });
+  const apiKey = el('input', { type: 'password', value: cfg.apiKey ?? '', placeholder: 'sk-…（只存本机浏览器 localStorage）', id: 'f-key', autocomplete: 'off' });
+  const model = el('input', { type: 'text', value: cfg.model ?? '', placeholder: '模型名，如 deepseek-chat', id: 'f-model' });
+
+  const readForm = () => ({
+    baseUrl: baseUrl.value.trim(),
+    apiKey: apiKey.value.trim(),
+    model: model.value.trim()
+  });
+
+  const saveBtn = el('button', {
+    class: 'btn-primary',
+    text: '保存到本机',
+    type: 'button',
+    onclick: () => {
+      const c = readForm();
+      if (!c.baseUrl && !c.apiKey && !c.model) {
+        store.remove(STORE_KEYS.llm);
+        saved.textContent = '已清空本机在线配置。';
+        saved.className = 'test-result';
+        return;
+      }
+      if (!c.baseUrl || !c.apiKey || !c.model) {
+        saved.textContent = '三项都填了才能用在线模式；现在只保存了部分内容。';
+        saved.className = 'test-result fail';
+      } else {
+        saved.textContent = '已保存（只存在这台浏览器的 localStorage 里）。';
+        saved.className = 'test-result ok';
+      }
+      store.set(STORE_KEYS.llm, c);
+    }
+  });
+
+  const testBtn = el('button', {
+    class: 'btn-ghost',
+    text: '测试连接',
+    type: 'button',
+    onclick: async () => {
+      const c = readForm();
+      saved.className = 'test-result';
+      if (!c.baseUrl || !c.apiKey || !c.model) {
+        saved.textContent = '请先填齐三项（接口地址 / API Key / 模型名）。';
+        saved.className = 'test-result fail';
+        return;
+      }
+      saved.textContent = '正在测试连接 ……';
+      try {
+        const reply = await callLlm(c, [{ role: 'user', content: '收到请回复：连接成功' }], 20);
+        saved.textContent = `连接成功，模型返回：${reply.trim().slice(0, 60)}`;
+        saved.className = 'test-result ok';
+      } catch (err) {
+        saved.textContent = `连接失败：${err.message}`;
+        saved.className = 'test-result fail';
+      }
+    }
+  });
+
+  view.replaceChildren(
+    el('div', { class: 'settings-wrap' },
+      el('h1', { text: '设置' }),
+      el('section', { class: 'settings-card', 'aria-labelledby': 'set-llm' },
+        el('h2', { id: 'set-llm', text: '在线模式（自带 Key）' }),
+        el('p', { class: 'desc', text: '填入一个 OpenAI 兼容的对话接口。Key 只保存在这台浏览器的 localStorage，不经过任何第三方服务器，直接从你的浏览器发到你填的地址；本站不含任何内置 Key。' }),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-base', text: '接口地址 baseUrl' }),
+          baseUrl,
+          el('span', { class: 'hint', text: '例如 https://api.deepseek.com/v1 或本地 Ollama 的 http://localhost:11434/v1' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-key', text: 'API Key' }),
+          apiKey,
+          el('span', { class: 'hint', text: '以密文输入框显示，不会回显在页面上' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-model', text: '模型名' }),
+          model
+        ),
+        el('div', { class: 'settings-actions' }, saveBtn, testBtn),
+        saved
+      ),
+      el('section', { class: 'settings-card danger-zone', 'aria-labelledby': 'set-clear' },
+        el('h2', { id: 'set-clear', text: '本机记录' }),
+        el('p', { class: 'desc', text: '清除已读句子、已看词卡、推演完成标记与全部错题记录。' }),
+        clearRecordsBlock(saved)
+      ),
+      el('a', { class: 'btn-ghost', href: '#/home', text: '回到首页', style: 'text-align:center;text-decoration:none;' })
+    )
+  );
+}
+
+function clearRecordsBlock(saved) {
+  let bar = null;
+  const zone = el('div', {},
+    el('button', {
+      class: 'btn-ghost',
+      text: '清空本机记录',
+      type: 'button',
+      onclick: () => {
+        if (bar) return;
+        bar = el('div', { class: 'confirm-bar', role: 'alertdialog', 'aria-label': '确认清空本机记录' },
+          el('span', { text: '确定要清空这台浏览器上的全部记录吗？此操作不可撤销。' }),
+          el('button', {
+            class: 'btn-primary', text: '确认清空', type: 'button',
+            onclick: () => {
+              if (store.usable) {
+                try {
+                  Object.keys(localStorage).filter((k) => k.startsWith('sjd.')).forEach((k) => store.remove(k));
+                } catch (e) { /* 隐私模式下无记录可清 */ }
+              }
+              bar.remove(); bar = null;
+              saved.textContent = store.usable
+                ? '已清空全部本机记录。'
+                : '隐私模式下本就没有可清的记录。';
+              saved.className = 'test-result ok';
+            }
+          }),
+          el('button', {
+            class: 'btn-ghost', text: '取消', type: 'button',
+            onclick: () => { bar.remove(); bar = null; }
+          })
+        );
+        zone.append(bar);
+      }
+    })
+  );
+  return zone;
+}
+
+// ---------- 决策推演（R04） ----------
+let decideCtx = null;
+
+function eraHead(era) {
+  return String(era ?? '').split(/[（(]/)[0].trim();
+}
+
+function renderDecide(view) {
+  const decision = state.data.decisionsById.get(state.route.id);
+  if (!decision) return renderMissing(view, `推演「${state.route.id}」`);
+
+  // 进入新推演（或从结果页重开）时初始化
+  if (!decideCtx || decideCtx.decision.id !== decision.id) {
+    decideCtx = { decision, phase: 'setting', stepIndex: 0, choices: [] };
+  }
+  const ctx = decideCtx;
+
+  if (ctx.phase === 'setting') {
+    view.replaceChildren(el('div', { class: 'decide-wrap' },
+      el('span', { class: 'decide-role', text: `你将扮演：${decision.role}` }),
+      el('h1', { text: '站进历史现场' }),
+      el('p', { class: 'decide-setting', text: decision.setting }),
+      el('div', { class: 'decide-actions' },
+        el('button', {
+          class: 'btn-primary',
+          text: '开始',
+          onclick: () => { ctx.phase = 'step'; render(); }
+        }),
+        el('button', {
+          class: 'btn-ghost',
+          text: '回到原文',
+          onclick: () => navigate(`#/read/${decision.passageId}`)
+        })
+      ),
+      store.get(STORE_KEYS.decisionDone(decision.id), false)
+        ? el('p', { class: 'decide-done-note', text: '你曾完整走过这条推演（记录保存在本机）。' })
+        : null
+    ));
+    return;
+  }
+
+  if (ctx.phase === 'step') {
+    renderDecideStep(view, ctx);
+    return;
+  }
+
+  // 结果页
+  view.replaceChildren(el('div', { class: 'decide-wrap' },
+    el('span', { class: 'decide-role', text: decision.role }),
+    el('h1', { text: '你的选择' }),
+    el('ol', { class: 'timeline' },
+      ctx.choices.map((c, i) => el('li', {},
+        el('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
+        el('div', { class: 'tl-step', text: `第 ${i + 1} 步 · ${c.stepId}` }),
+        el('div', { class: 'tl-choice', text: `${c.optionKey}. ${c.optionText}` }),
+        el('div', { class: 'tl-verdict', text: c.verdict })
+      ))
+    ),
+    el('p', { class: 'afterword', text: decision.afterword }),
+    el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: '换个选法再走一遍',
+        onclick: () => {
+          decideCtx = { decision, phase: 'setting', stepIndex: 0, choices: [] };
+          render();
+        }
+      }),
+      el('button', {
+        class: 'btn-ghost',
+        text: '回到原文',
+        onclick: () => navigate(`#/read/${decision.passageId}`)
+      })
+    )
+  ));
+}
+
+function renderDecideStep(view, ctx) {
+  const { decision } = ctx;
+  const step = decision.steps[ctx.stepIndex];
+  const chosenKey = ctx.chosenKey ?? null;
+
+  const optionNodes = step.options.map((o) => {
+    const chosen = chosenKey === o.key;
+    const nodes = [el('button', {
+      class: `opt-card${chosen ? ' chosen' : ''}`,
+      'data-key': o.key,
+      'aria-expanded': chosen ? 'true' : 'false',
+      onclick: () => {
+        if (ctx.chosenKey != null) return; // 本步已选，锁定
+        ctx.chosenKey = o.key;
+        ctx.choices.push({
+          stepId: step.id,
+          optionKey: o.key,
+          optionText: o.text,
+          verdict: o.verdict
+        });
+        render();
+      }
+    },
+      el('span', { class: 'opt-key', text: o.key }),
+      el('span', { text: o.text })
+    )];
+    // 选完后就地展开三块（选前不渲染任何后果文本）
+    if (chosen) {
+      nodes.push(el('div', { class: 'dec-block reveal' },
+        el('span', { class: 'drawer-label', text: '后果' }),
+        el('p', { text: o.consequence })
+      ));
+      nodes.push(el('div', { class: 'dec-block historical reveal' },
+        el('span', { class: 'drawer-label', text: '史实走了哪条' }),
+        el('p', { text: o.historical })
+      ));
+      nodes.push(el('div', { class: 'dec-block reveal' },
+        el('span', { class: 'drawer-label', text: '一句复盘' }),
+        el('p', { text: o.verdict })
+      ));
+    }
+    return el('div', { class: 'opt-item' }, nodes);
+  });
+
+  const isLast = ctx.stepIndex === decision.steps.length - 1;
+
+  view.replaceChildren(el('div', { class: 'decide-wrap' },
+    el('div', { class: 'step-progress', text: `第 ${ctx.stepIndex + 1} 步 / 共 ${decision.steps.length} 步` }),
+    el('p', { class: 'decide-situation', text: step.situation }),
+    el('div', { class: 'opt-list' }, optionNodes),
+    chosenKey != null ? el('div', { class: 'decide-actions decide-next reveal' },
+      el('button', {
+        class: 'btn-primary',
+        text: isLast ? '看完整条线' : '继续',
+        onclick: () => {
+          if (isLast) {
+            ctx.phase = 'result';
+            store.set(STORE_KEYS.decisionDone(decision.id), true);
+            updateTopbar();
+          } else {
+            ctx.stepIndex += 1;
+            ctx.chosenKey = null;
+          }
+          render();
+        }
+      })
+    ) : null
+  ));
+}
+
+function sentenceRow(passage, s) {
+  const origP = renderOriginal(passage, s);
+
+  const row = el('div', {
+    class: 's-row',
+    'data-sid': s.id,
+    role: 'button',
+    tabindex: '0',
+    'aria-label': `第 ${s.id} 句：点按以对照定位`
+  },
+    el('span', { class: 's-id', text: s.id }),
+    el('div', { class: 's-cell s-orig' }, origP),
+    el('div', { class: 's-cell s-mod' }, el('p', { text: s.modern }))
+  );
+
+  const activate = () => {
+    setActiveSentence(row.closest('.sentences'), passage, s.id);
+    replaceRouteParam('s', s.id);
+  };
+  row.addEventListener('click', activate);
+  row.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      activate();
+    }
+  });
+  return row;
+}
+
+function setActiveSentence(container, passage, sid) {
+  container.querySelectorAll('.s-row.active').forEach((r) => r.classList.remove('active'));
+  const row = container.querySelector(`[data-sid="${CSS.escape(sid)}"]`);
+  if (!row) return;
+  row.classList.add('active');
+  // 记录"读过这句"（进度条用）
+  const key = STORE_KEYS.seenSent(passage.id);
+  const seen = store.get(key, []);
+  if (!seen.includes(sid)) {
+    seen.push(sid);
+    store.set(key, seen);
+    updateTopbar();
+  }
+}
+
+// ---------- 小测（R05） ----------
+let quizCtx = null;
+
+function recordWrongAnswer(passageId, questionId) {
+  const map = store.get(STORE_KEYS.wrongQuiz, {});
+  const list = map[passageId] ?? [];
+  if (!list.includes(questionId)) list.push(questionId);
+  map[passageId] = list;
+  store.set(STORE_KEYS.wrongQuiz, map);
+}
+
+function renderQuiz(view) {
+  const passage = state.data.passagesById.get(state.route.id);
+  if (!passage) return renderMissing(view, `段落「${state.route.id}」`);
+
+  // 每题必须有 sentenceId 且回链真实存在：缺了就警告并跳过（宁可少题，不许没有回链）
+  const all = (state.data.quiz?.quiz ?? []).filter((q) => q.passageId === passage.id);
+  const questions = all.filter((q) => {
+    const ok = !!q.sentenceId && passage.sentences.some((s) => s.id === q.sentenceId);
+    if (!ok) console.warn(`小测 ${q.id}：sentenceId 缺失或回链不存在，已跳过`);
+    return ok;
+  });
+
+  if (questions.length === 0) {
+    view.replaceChildren(el('div', { class: 'state-block state-error' },
+      el('h2', { text: '本段暂无可测的题' }),
+      el('a', { class: 'card-start', href: `#/read/${passage.id}`, text: '回到原文' })
+    ));
+    return;
+  }
+
+  if (!quizCtx || quizCtx.passageId !== passage.id) {
+    quizCtx = { passageId: passage.id, questions, index: 0, answers: [], picked: null };
+  }
+  const ctx = quizCtx;
+
+  if (ctx.index >= ctx.questions.length) {
+    renderQuizResult(view, passage, ctx);
+    return;
+  }
+  renderQuizQuestion(view, passage, ctx);
+}
+
+function renderQuizQuestion(view, passage, ctx) {
+  const q = ctx.questions[ctx.index];
+  const picked = ctx.picked;
+
+  const optionBtns = q.options.map((opt, i) => {
+    let cls = 'opt-card quiz-option';
+    let disabledPick = false;
+    if (picked != null) {
+      if (i === picked) cls += q.answer === i ? ' picked-correct' : ' picked-wrong';
+      else if (i === q.answer) cls += ' reveal-correct';
+      disabledPick = true;
+    }
+    return el('button', {
+      class: cls,
+      disabled: picked != null ? '' : null,
+      'aria-pressed': picked === i ? 'true' : 'false',
+      onclick: () => {
+        if (ctx.picked != null) return;
+        ctx.picked = i;
+        ctx.answers.push({ qid: q.id, picked: i, correct: i === q.answer });
+        if (i !== q.answer) recordWrongAnswer(passage.id, q.id);
+        render();
+      }
+    }, el('span', { class: 'opt-key', text: String.fromCharCode(65 + i) }), el('span', { text: opt }));
+  });
+
+  const explainBlock = picked != null ? el('div', { class: 'quiz-explain reveal' },
+    el('div', { text: q.explain }),
+    el('div', { style: 'margin-top:8px;' },
+      '回原文：',
+      el('a', {
+        class: 'back-link',
+        href: `#/read/${passage.id}?s=${q.sentenceId}`,
+        text: `跳到第 ${q.sentenceId} 句`
+      })
+    ),
+    q.dispute ? el('div', { class: 'quiz-dispute', text: `本题为推断题：${q.dispute}` }) : null
+  ) : null;
+
+  const isLast = ctx.index === ctx.questions.length - 1;
+
+  view.replaceChildren(el('div', { class: 'quiz-wrap' },
+    el('div', { class: 'quiz-progress', text: `第 ${ctx.index + 1} / ${ctx.questions.length} 题` }),
+    el('p', { class: 'quiz-stem', text: q.stem }),
+    el('div', { class: 'opt-list' }, optionBtns),
+    explainBlock,
+    picked != null ? el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: isLast ? '看结果' : '下一题',
+        onclick: () => {
+          ctx.index += 1;
+          ctx.picked = null;
+          if (ctx.index >= ctx.questions.length) updateTopbar();
+          render();
+        }
+      })
+    ) : null
+  ));
+}
+
+function renderQuizResult(view, passage, ctx) {
+  const correct = ctx.answers.filter((a) => a.correct).length;
+  const wrongCount = (store.get(STORE_KEYS.wrongQuiz, {})[passage.id] ?? []).length;
+
+  const rows = ctx.questions.map((q, i) => {
+    const a = ctx.answers[i];
+    const ok = a?.correct;
+    return el('li', {},
+      el('div', { class: 'rv-head' },
+        el('div', { text: `${i + 1}. ${q.stem}` }),
+        el('span', { class: `rv-mark ${ok ? 'ok' : 'wrong'}`, text: ok ? '答对' : '答错' })
+      ),
+      el('div', { text: `你的答案：${a ? q.options[a.picked] : '未作答'}` }),
+      el('div', { text: `正解：${q.options[q.answer]}` }),
+      el('div', {},
+        '回原文：',
+        el('a', { class: 'back-link', href: `#/read/${passage.id}?s=${q.sentenceId}`, text: `第 ${q.sentenceId} 句` })
+      ),
+      q.dispute ? el('div', { class: 'quiz-dispute', text: `本题为推断题：${q.dispute}` }) : null
+    );
+  });
+
+  view.replaceChildren(el('div', { class: 'quiz-wrap' },
+    el('h1', { text: '测完了' }),
+    el('p', { class: 'quiz-score', text: `答对 ${correct} / ${ctx.questions.length} 题` }),
+    wrongCount > 0
+      ? el('p', { class: 'decide-done-note', text: `本段累计有 ${wrongCount} 道错题待复习（记在本机，首页卡片上也会显示）。` })
+      : el('p', { class: 'decide-done-note', text: '本段目前没有错题记录。' }),
+    el('ul', { class: 'quiz-review' }, rows),
+    el('div', { class: 'decide-actions' },
+      el('button', {
+        class: 'btn-primary',
+        text: '再测一遍',
+        onclick: () => {
+          quizCtx = null;
+          render();
+        }
+      }),
+      el('button', {
+        class: 'btn-ghost',
+        text: '回到原文',
+        onclick: () => navigate(`#/read/${passage.id}`)
+      })
+    )
+  ));
+}
+
+// ---------- 启动 ----------
+window.addEventListener('hashchange', render);
+window.addEventListener('DOMContentLoaded', async () => {
+  renderLoading($view());
+  await loadContent();
+  render();
+});
+
+</script>
+</body>
+</html>
