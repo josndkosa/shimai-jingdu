@@ -23,7 +23,7 @@ f92ee81 checkpoint: R02 词卡抽屉（termIds锚点/四块抽屉/Esc与焦点�
 66ef8e3 checkpoint: R03 人物追问（离线剧本/时代边界/BYOK设置页/依据材料回链）
 5e71289 checkpoint: R04 决策推演（开场/逐步选项/就地展开/时间线结果页/进度记录）
 318e610 checkpoint: R05 小测（逐题判定/回原文/错题记录/结果回顾/清空记录）
-（R06 提交号见 git log 最后一条）
+8d2a61f checkpoint: R06 收口（移动端短标签/触控热区/单文件打包/README/证据归档）
 ```
 
 > 每轮验收均在浏览器实测（截图存 `证据/截图/`），每轮结束跑 `node check-content.mjs`，最终 0 错误 / 0 提醒。
