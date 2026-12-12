@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="史脉·精读 —— 把一段史料读透：对读、拆解、溯源、追问、推演、小测。">
+  <title>史脉·精读</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a33b34'/%3E%3Ctext x='16' y='22' font-size='16' font-family='serif' fill='%23f5f1e8' text-anchor='middle'%3E史%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">跳到正文</a>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <a class="brand" href="#/home">史脉·精读</a>
+      <div class="topbar-right">
+        <span id="nav-passage" class="nav-passage"></span>
+        <div id="nav-progress" class="nav-progress" hidden>
+          <div class="progress-track" role="progressbar" aria-label="本段阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span id="progress-text" class="progress-text"></span>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="view" class="view" tabindex="-1"></main>
+  <footer class="footer">
+    <p>本站史料出处见各句下方</p>
+  </footer>
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
