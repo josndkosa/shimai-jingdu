@@ -116,6 +116,9 @@ function navigate(hash) {
 
 async function render() {
   state.route = parseHash();
+  // 路由切换时收起浮层，避免面板跨页面残留
+  closeTermDrawer();
+  closeChat();
   const view = $view();
   if (!state.data && !state.error) {
     renderLoading(view);
@@ -310,6 +313,16 @@ function renderRead(view) {
 
   const rows = passage.sentences.map((s) => sentenceRow(passage, s));
 
+  // 浮起入口：问XX（人设存在时才显示）
+  document.querySelectorAll('.chat-fab').forEach((n) => n.remove());
+  const persona = state.data.personas?.[passage.figure];
+  const fab = persona ? el('button', {
+    class: 'chat-fab',
+    text: `问${personaShortName(persona)}`,
+    'aria-haspopup': 'dialog',
+    onclick: (ev) => openChat(passage, ev.currentTarget)
+  }) : null;
+
   view.replaceChildren(
     el('div', { class: 'read-head' },
       el('h1', { text: passage.title }),
@@ -328,7 +341,8 @@ function renderRead(view) {
     el('div', {
       class: `sentences mode-${mode}`,
       'aria-label': '逐句对读'
-    }, rows)
+    }, rows),
+    fab
   );
 
   // 初始高亮：#/read/:id?s=sN
@@ -524,6 +538,483 @@ function backToSentence(passage, sid) {
   if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
+// ---------- 人物追问（R03） ----------
+let chatCtx = null;
+
+function chatEscHandler(ev) {
+  if (ev.key === 'Escape') closeChat();
+}
+
+function personaShortName(p) {
+  return (p.name ?? '').replace(/（.*?）$/, '').trim();
+}
+
+function eraPointHead(p) {
+  return (p.era_point ?? '').split(/[，。]/)[0].replace(/^对话时点为/, '');
+}
+
+function normalizeQ(s) {
+  return String(s)
+    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .toLowerCase()
+    .replace(/[\s！？。，、；：""''「」『』（）\[\]()·—\-]/g, '');
+}
+
+// 离线剧本匹配：全角转半角、去空白后按 triggers 命中，命中词最长优先
+function matchOffline(persona, input) {
+  const q = normalizeQ(input);
+  let best = null;
+  for (const g of persona.offline ?? []) {
+    for (const trig of g.triggers ?? []) {
+      const t = normalizeQ(trig);
+      if (t && q.includes(t) && (!best || t.length > best.trigLen)) {
+        best = { g, trigLen: t.length };
+      }
+    }
+  }
+  return best ? best.g : null;
+}
+
+function onlineCfg() {
+  const cfg = store.get(STORE_KEYS.llm, {});
+  return (cfg.baseUrl && cfg.apiKey && cfg.model) ? cfg : null;
+}
+
+function openChat(passage, trigger) {
+  closeChat();
+  const persona = state.data.personas?.[passage.figure];
+  const cfgReady = !!onlineCfg();
+  chatCtx = {
+    persona,
+    passage,
+    trigger,
+    mode: 'offline',
+    history: [],
+    sending: false
+  };
+
+  const log = el('div', { class: 'chat-log', 'aria-live': 'polite' });
+  const input = el('input', {
+    type: 'text',
+    placeholder: `向${persona ? personaShortName(persona) : '人物'}提问 ……`,
+    'aria-label': '输入问题'
+  });
+  const sendBtn = el('button', { class: 'chat-send', text: '发送', type: 'submit' });
+  const badge = el('span', { class: 'chat-badge offline', text: '离线剧本模式' });
+
+  const form = el('form', { class: 'chat-form' }, input, sendBtn);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    void submitChat();
+  });
+
+  const chips = el('div', { class: 'chat-chips', 'aria-label': '一键测试句' },
+    (persona?.tests ?? []).map((q) =>
+      el('button', {
+        class: 'chat-chip',
+        type: 'button',
+        text: q,
+        onclick: () => {
+          if (chatCtx.sending) return;
+          input.value = q;
+          void submitChat();
+        }
+      })
+    )
+  );
+
+  const head = el('div', { class: 'chat-head' },
+    el('div', { class: 'row1' },
+      el('h2', { id: 'chat-title', text: persona ? `问${personaShortName(persona)}` : '人物追问' }),
+      el('div', { style: 'display:flex;align-items:center;gap:10px;' },
+        badge,
+        el('button', {
+          class: 'drawer-close',
+          text: '✕',
+          'aria-label': '关闭对话面板',
+          onclick: () => closeChat()
+        })
+      )
+    ),
+    persona ? el('div', { class: 'chat-era', text: eraPointHead(persona) }) : null,
+    cfgReady ? el('div', { class: 'row1', style: 'margin-top:6px;' },
+      el('button', {
+        class: 'chat-chip', type: 'button', text: '离线剧本',
+        onclick: () => setChatMode('offline')
+      }),
+      el('button', {
+        class: 'chat-chip', type: 'button', text: '在线模式',
+        onclick: () => setChatMode('online')
+      })
+    ) : el('p', { class: 'chat-offline-hint' },
+      '当前为离线剧本模式（不联网）。想连真模型，可在',
+      el('a', { href: '#/settings', text: '设置' }),
+      '里填入自己的 API Key（只存本机浏览器）。'
+    )
+  );
+
+  const panel = el('section', {
+    class: 'chat-panel',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'chat-title',
+    tabindex: '-1'
+  }, head, log, chips, form);
+
+  if (!persona) {
+    log.append(el('div', { class: 'msg figure' },
+      el('div', { class: 'bubble', text: '未找到本段对应的人物数据（personas.json 缺失该人设）。' })
+    ));
+  }
+
+  document.body.append(panel);
+  document.body.classList.add('no-scroll');
+  requestAnimationFrame(() => panel.classList.add('show'));
+  input.focus();
+  document.addEventListener('keydown', chatEscHandler);
+  Object.assign(chatCtx, { panel, log, input, sendBtn, badge });
+}
+
+function setChatMode(mode) {
+  if (!chatCtx) return;
+  chatCtx.mode = mode;
+  chatCtx.badge.textContent = mode === 'online' ? '在线模式' : '离线剧本模式';
+  chatCtx.badge.className = `chat-badge ${mode === 'online' ? 'online' : 'offline'}`;
+}
+
+async function submitChat() {
+  if (!chatCtx || chatCtx.sending) return;
+  const { input, log } = chatCtx;
+  const text = input.value.trim();
+  if (!text) return;
+  appendUserMsg(text);
+  input.value = '';
+  if (chatCtx.mode === 'online') {
+    await sendOnline(text);
+  } else {
+    appendOfflineReply(text);
+  }
+}
+
+function scrollLog() {
+  if (chatCtx) chatCtx.log.scrollTop = chatCtx.log.scrollHeight;
+}
+
+function appendUserMsg(text) {
+  chatCtx.log.append(el('div', { class: 'msg user' }, el('div', { class: 'bubble', text })));
+  scrollLog();
+}
+
+function appendFigureMsg({ text, boundary, cites, offline, failed }) {
+  const persona = chatCtx.persona;
+  let bubbleText = text;
+  if (boundary && persona) {
+    bubbleText += `\n（本人物只知道到${eraPointHead(persona)}，此后之事一概不知）`;
+  }
+  const msg = el('div', { class: 'msg figure' },
+    boundary ? el('span', { class: 'boundary-tag', text: '时代边界' }) : null,
+    el('div', { class: 'bubble', text: bubbleText }),
+    offline ? el('span', { class: 'offline-note', text: '（离线剧本·非模型生成）' }) : null,
+    el('div', { class: 'cites' }, citesBlock(cites, offline, failed))
+  );
+  chatCtx.log.append(msg);
+  scrollLog();
+}
+
+function citesBlock(cites, offline, failed) {
+  if (failed) return [];
+  const passage = chatCtx.passage;
+  const sids = (cites ?? []).filter((s) => state.data.passagesById
+    .get(passage.id)?.sentences.some((x) => x.id === s));
+  if (sids.length === 0) {
+    return offline
+      ? [el('span', { class: 'no-cite', text: '依据材料：本条为背景知识，不出自本段材料' })]
+      : [el('span', { class: 'no-cite', text: '未标注引用（在线模式）' })];
+  }
+  return [
+    el('span', { text: '依据材料：' }),
+    ...sids.map((sid) => el('button', {
+      type: 'button',
+      text: sid,
+      'aria-label': `跳到原文 ${sid}`,
+      onclick: () => {
+        closeChat();
+        backToSentence(passage, sid);
+      }
+    }))
+  ];
+}
+
+function appendOfflineReply(inputText) {
+  const persona = chatCtx.persona;
+  if (!persona) return;
+  const g = matchOffline(persona, inputText);
+  appendFigureMsg({
+    text: g ? g.answer : persona.fallback,
+    boundary: !!g?.boundary,
+    cites: g ? (g.cites ?? []) : [],
+    offline: true
+  });
+  chatCtx.history.push({ role: 'user', content: inputText });
+  chatCtx.history.push({ role: 'assistant', content: g ? g.answer : persona.fallback });
+}
+
+// 在线模式：直连用户填写的 OpenAI 兼容接口
+function buildSystemPrompt(persona, passage) {
+  const lines = [
+    `你在扮演一位历史人物，与用户对话。人设如下：`,
+    `姓名：${persona.name}`,
+    `对话时点：${persona.era_point}`,
+    `语气：${persona.voice}`,
+    `立场：${persona.stance}`,
+    `边界（必须严格遵守）：${persona.boundaries}`,
+    `本段史料（《明史》）逐句编号如下，供你引用：`,
+    ...passage.sentences.map((s) => `${s.id}：${s.original}`),
+    `回答要求：`,
+    `1. 始终用该人物的口吻回答，不跳出角色。`,
+    `2. 用户问到对话时点之后的事，必须明确表示不知，并说明自己只知道到哪一年，绝不预言。`,
+    `3. 遇到不认识的现代词汇，先反问对方是什么意思。`,
+    `4. 若回答引用了本段材料，请在回复最末尾另起一行输出标记，格式形如：[引用: s1,s2]`
+  ];
+  return lines.join('\n');
+}
+
+async function callLlm(cfg, messages, maxTokens) {
+  let res;
+  const url = cfg.baseUrl.replace(/\/+$/, '') + '/chat/completions';
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        temperature: 0.7,
+        ...(maxTokens ? { max_tokens: maxTokens } : {})
+      })
+    });
+  } catch (e) {
+    const err = new Error(`网络失败：无法连接到 ${cfg.baseUrl}。请检查网络与地址是否正确。`);
+    err.kind = 'network';
+    throw err;
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const j = await res.json();
+      detail = j?.error?.message ?? j?.message ?? '';
+    } catch (e) { /* 上游非 JSON 响应 */ }
+    const err = new Error(`上游返回错误（HTTP ${res.status}）${detail ? '：' + detail : ''}。请检查 Key 与模型名是否正确。`);
+    err.kind = 'upstream';
+    throw err;
+  }
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string') {
+    const err = new Error('上游返回了无法解析的响应结构。');
+    err.kind = 'upstream';
+    throw err;
+  }
+  return content;
+}
+
+function parseCitations(content) {
+  const m = content.match(/\[\s*引用\s*[:：]\s*([^\]]*?)\s*\]\s*$/);
+  if (!m) return { body: content.trim(), sids: [] };
+  return {
+    body: content.slice(0, m.index).trim(),
+    sids: m[1].match(/s\d+/g) ?? []
+  };
+}
+
+async function sendOnline(text) {
+  const ctx = chatCtx;
+  const { persona, passage } = ctx;
+  const cfg = onlineCfg();
+  ctx.sending = true;
+  ctx.sendBtn.disabled = true;
+
+  const typing = el('div', { class: 'msg figure' },
+    el('span', { class: 'chat-typing', text: '…… 正在请求模型' }));
+  ctx.log.append(typing);
+  scrollLog();
+
+  try {
+    if (!cfg) {
+      const err = new Error('未填写在线模式配置。请到「设置」填入接口地址、API Key 与模型名（只存本机浏览器）。');
+      err.kind = 'nokey';
+      throw err;
+    }
+    ctx.history.push({ role: 'user', content: text });
+    const messages = [
+      { role: 'system', content: buildSystemPrompt(persona, passage) },
+      ...ctx.history.slice(-12)
+    ];
+    const content = await callLlm(cfg, messages);
+    const { body, sids } = parseCitations(content);
+    ctx.history.push({ role: 'assistant', content });
+    if (chatCtx === ctx) {
+      typing.remove();
+      appendFigureMsg({ text: body, boundary: false, cites: sids, offline: false });
+    }
+  } catch (err) {
+    if (chatCtx === ctx) {
+      typing.remove();
+      appendFigureMsg({ text: `【调用失败】${err.message}`, cites: [], offline: false, failed: true });
+    }
+  } finally {
+    ctx.sending = false;
+    if (chatCtx === ctx && ctx.sendBtn) ctx.sendBtn.disabled = false;
+    scrollLog();
+  }
+}
+
+function closeChat() {
+  if (!chatCtx) return;
+  const { panel, trigger } = chatCtx;
+  document.removeEventListener('keydown', chatEscHandler);
+  panel.remove();
+  document.body.classList.remove('no-scroll');
+  chatCtx = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+}
+
+// ---------- 设置页（R03：BYOK；R05：清空本机记录） ----------
+function renderSettings(view) {
+  const cfg = store.get(STORE_KEYS.llm, {});
+  const saved = el('span', { class: 'test-result', 'aria-live': 'polite' });
+
+  const baseUrl = el('input', { type: 'url', value: cfg.baseUrl ?? '', placeholder: 'https://api.example.com/v1', id: 'f-base' });
+  const apiKey = el('input', { type: 'password', value: cfg.apiKey ?? '', placeholder: 'sk-…（只存本机浏览器 localStorage）', id: 'f-key', autocomplete: 'off' });
+  const model = el('input', { type: 'text', value: cfg.model ?? '', placeholder: '模型名，如 deepseek-chat', id: 'f-model' });
+
+  const readForm = () => ({
+    baseUrl: baseUrl.value.trim(),
+    apiKey: apiKey.value.trim(),
+    model: model.value.trim()
+  });
+
+  const saveBtn = el('button', {
+    class: 'btn-primary',
+    text: '保存到本机',
+    type: 'button',
+    onclick: () => {
+      const c = readForm();
+      if (!c.baseUrl && !c.apiKey && !c.model) {
+        store.remove(STORE_KEYS.llm);
+        saved.textContent = '已清空本机在线配置。';
+        saved.className = 'test-result';
+        return;
+      }
+      if (!c.baseUrl || !c.apiKey || !c.model) {
+        saved.textContent = '三项都填了才能用在线模式；现在只保存了部分内容。';
+        saved.className = 'test-result fail';
+      } else {
+        saved.textContent = '已保存（只存在这台浏览器的 localStorage 里）。';
+        saved.className = 'test-result ok';
+      }
+      store.set(STORE_KEYS.llm, c);
+    }
+  });
+
+  const testBtn = el('button', {
+    class: 'btn-ghost',
+    text: '测试连接',
+    type: 'button',
+    onclick: async () => {
+      const c = readForm();
+      saved.className = 'test-result';
+      if (!c.baseUrl || !c.apiKey || !c.model) {
+        saved.textContent = '请先填齐三项（接口地址 / API Key / 模型名）。';
+        saved.className = 'test-result fail';
+        return;
+      }
+      saved.textContent = '正在测试连接 ……';
+      try {
+        const reply = await callLlm(c, [{ role: 'user', content: '收到请回复：连接成功' }], 20);
+        saved.textContent = `连接成功，模型返回：${reply.trim().slice(0, 60)}`;
+        saved.className = 'test-result ok';
+      } catch (err) {
+        saved.textContent = `连接失败：${err.message}`;
+        saved.className = 'test-result fail';
+      }
+    }
+  });
+
+  view.replaceChildren(
+    el('div', { class: 'settings-wrap' },
+      el('h1', { text: '设置' }),
+      el('section', { class: 'settings-card', 'aria-labelledby': 'set-llm' },
+        el('h2', { id: 'set-llm', text: '在线模式（自带 Key）' }),
+        el('p', { class: 'desc', text: '填入一个 OpenAI 兼容的对话接口。Key 只保存在这台浏览器的 localStorage，不经过任何第三方服务器，直接从你的浏览器发到你填的地址；本站不含任何内置 Key。' }),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-base', text: '接口地址 baseUrl' }),
+          baseUrl,
+          el('span', { class: 'hint', text: '例如 https://api.deepseek.com/v1 或本地 Ollama 的 http://localhost:11434/v1' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-key', text: 'API Key' }),
+          apiKey,
+          el('span', { class: 'hint', text: '以密文输入框显示，不会回显在页面上' })
+        ),
+        el('div', { class: 'field' },
+          el('label', { for: 'f-model', text: '模型名' }),
+          model
+        ),
+        el('div', { class: 'settings-actions' }, saveBtn, testBtn),
+        saved
+      ),
+      el('section', { class: 'settings-card danger-zone', 'aria-labelledby': 'set-clear' },
+        el('h2', { id: 'set-clear', text: '本机记录' }),
+        el('p', { class: 'desc', text: '清除已读句子、已看词卡、推演完成标记与全部错题记录。' }),
+        clearRecordsBlock(saved)
+      ),
+      el('a', { class: 'btn-ghost', href: '#/home', text: '回到首页', style: 'text-align:center;text-decoration:none;' })
+    )
+  );
+}
+
+function clearRecordsBlock(saved) {
+  let bar = null;
+  const zone = el('div', {},
+    el('button', {
+      class: 'btn-ghost',
+      text: '清空本机记录',
+      type: 'button',
+      onclick: () => {
+        if (bar) return;
+        bar = el('div', { class: 'confirm-bar', role: 'alertdialog', 'aria-label': '确认清空本机记录' },
+          el('span', { text: '确定要清空这台浏览器上的全部记录吗？此操作不可撤销。' }),
+          el('button', {
+            class: 'btn-primary', text: '确认清空', type: 'button',
+            onclick: () => {
+              if (store.usable) {
+                try {
+                  Object.keys(localStorage).filter((k) => k.startsWith('sjd.')).forEach((k) => store.remove(k));
+                } catch (e) { /* 隐私模式下无记录可清 */ }
+              }
+              bar.remove(); bar = null;
+              saved.textContent = store.usable
+                ? '已清空全部本机记录。'
+                : '隐私模式下本就没有可清的记录。';
+              saved.className = 'test-result ok';
+            }
+          }),
+          el('button', {
+            class: 'btn-ghost', text: '取消', type: 'button',
+            onclick: () => { bar.remove(); bar = null; }
+          })
+        );
+        zone.append(bar);
+      }
+    })
+  );
+  return zone;
+}
+
 function sentenceRow(passage, s) {
   const origP = renderOriginal(passage, s);
 
@@ -575,15 +1066,6 @@ function renderDecide(view) {
 
 function renderQuiz(view) {
   renderMissing(view, '小测（尚未开放）');
-}
-
-function renderSettings(view) {
-  view.replaceChildren(
-    el('div', { class: 'state-block' },
-      el('h2', { text: '设置（尚未开放）' }),
-      el('a', { class: 'card-start', href: '#/home', text: '回到首页' })
-    )
-  );
 }
 
 // ---------- 启动 ----------
