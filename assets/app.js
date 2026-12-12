@@ -73,7 +73,7 @@ async function loadContent() {
 // ---------- 工具 ----------
 const $view = () => document.getElementById('view');
 
-function el(tag, attrs = {}, children = []) {
+function el(tag, attrs = {}, ...rest) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (v == null) continue;
@@ -83,7 +83,7 @@ function el(tag, attrs = {}, children = []) {
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v);
   }
-  for (const c of [].concat(children)) {
+  for (const c of rest.flat(Infinity)) {
     if (c == null) continue;
     node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
   }
@@ -260,13 +260,153 @@ function renderHome(view) {
   );
 }
 
-// ---------- 占位视图（后续轮次补齐） ----------
+// ---------- 对读页（R01） ----------
+const VIEW_MODES = [
+  { key: 'both', label: '原文+白话' },
+  { key: 'orig', label: '只看原文' },
+  { key: 'modern', label: '只看白话' }
+];
+
+function buildHash(route) {
+  const base = route.view === 'read' ? `#/read/${route.id}` : '#/home';
+  const qs = new URLSearchParams(route.params);
+  const q = qs.toString();
+  return q ? `${base}?${q}` : base;
+}
+
+function setRouteParam(key, value) {
+  const route = state.route;
+  if (value == null) delete route.params[key];
+  else route.params[key] = value;
+  const next = buildHash(route);
+  if (location.hash === next) render();
+  else location.hash = next;
+}
+
+// 就地更新 hash（不触发重渲染），用于句子锚点
+function replaceRouteParam(key, value) {
+  const route = state.route;
+  if (value == null) delete route.params[key];
+  else route.params[key] = value;
+  history.replaceState(null, '', buildHash(route));
+}
+
 function renderRead(view) {
   const passage = state.data.passagesById.get(state.route.id);
   if (!passage) return renderMissing(view, `段落「${state.route.id}」`);
-  view.replaceChildren(el('div', { class: 'state-block state-loading', text: '段落渲染中 ……' }));
+
+  // 视图模式（存 hash，切换不重置高亮）
+  const mode = VIEW_MODES.some((m) => m.key === state.route.params.view)
+    ? state.route.params.view : 'both';
+
+  const modeBtns = VIEW_MODES.map((m) =>
+    el('button', {
+      class: 'mode-btn',
+      text: m.label,
+      'aria-pressed': String(m.key === mode),
+      onclick: () => setRouteParam('view', m.key === 'both' ? null : m.key)
+    })
+  );
+
+  const rows = passage.sentences.map((s) => sentenceRow(passage, s));
+
+  view.replaceChildren(
+    el('div', { class: 'read-head' },
+      el('h1', { text: passage.title }),
+      el('div', { class: 'read-era', text: passage.era }),
+      el('p', { class: 'read-backdrop', text: passage.backdrop ?? '' }),
+      el('p', { class: 'read-source', text: `出处：${passage.source}` }),
+      el('details', { class: 'read-verify' },
+        el('summary', { text: '出处与核验' }),
+        el('dl', {},
+          el('dt', { text: '版本' }), el('dd', { text: passage.edition ?? '待补' }),
+          el('dt', { text: '核验' }), el('dd', { text: passage.verification ?? '待补' })
+        )
+      )
+    ),
+    el('div', { class: 'read-toolbar', role: 'group', 'aria-label': '显示方式' }, modeBtns),
+    el('div', {
+      class: `sentences mode-${mode}`,
+      'aria-label': '逐句对读'
+    }, rows)
+  );
+
+  // 初始高亮：#/read/:id?s=sN
+  const target = state.route.params.s;
+  if (target) {
+    const row = view.querySelector(`[data-sid="${CSS.escape(target)}"]`);
+    if (row) {
+      setActiveSentence(view, passage, target);
+      requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
+    }
+  }
 }
 
+function sentenceRow(passage, s) {
+  const hasNote = !!s.note;
+
+  const origP = el('p', {});
+  origP.appendChild(document.createTextNode(s.original ?? '（本段据《明史》转述，无原文摘录）'));
+  if (hasNote) {
+    const noteText = el('p', { class: 'note-text', text: s.note, hidden: true });
+    const noteBtn = el('button', {
+      class: 'note-mark',
+      text: '注',
+      'aria-expanded': 'false',
+      'aria-label': `查看第 ${s.id} 句注释`,
+      onclick: (ev) => {
+        ev.stopPropagation();
+        const open = noteText.hidden;
+        noteText.hidden = !open;
+        noteBtn.setAttribute('aria-expanded', String(open));
+      }
+    });
+    origP.appendChild(noteBtn);
+    origP.appendChild(noteText);
+  }
+
+  const row = el('div', {
+    class: 's-row',
+    'data-sid': s.id,
+    role: 'button',
+    tabindex: '0',
+    'aria-label': `第 ${s.id} 句：点按以对照定位`
+  },
+    el('span', { class: 's-id', text: s.id }),
+    el('div', { class: 's-cell s-orig' }, origP),
+    el('div', { class: 's-cell s-mod' }, el('p', { text: s.modern }))
+  );
+
+  const activate = () => {
+    setActiveSentence(row.closest('.sentences'), passage, s.id);
+    replaceRouteParam('s', s.id);
+  };
+  row.addEventListener('click', activate);
+  row.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      activate();
+    }
+  });
+  return row;
+}
+
+function setActiveSentence(container, passage, sid) {
+  container.querySelectorAll('.s-row.active').forEach((r) => r.classList.remove('active'));
+  const row = container.querySelector(`[data-sid="${CSS.escape(sid)}"]`);
+  if (!row) return;
+  row.classList.add('active');
+  // 记录"读过这句"（进度条用）
+  const key = STORE_KEYS.seenSent(passage.id);
+  const seen = store.get(key, []);
+  if (!seen.includes(sid)) {
+    seen.push(sid);
+    store.set(key, seen);
+    updateTopbar();
+  }
+}
+
+// ---------- 占位视图（后续轮次补齐） ----------
 function renderDecide(view) {
   renderMissing(view, '决策推演（尚未开放）');
 }
